@@ -1,0 +1,190 @@
+.layout {
+  display: grid;
+  gap: 18px;
+}
+
+.presidentCard {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  display: grid;
+  box-shadow: var(--shadow);
+}
+
+.presMedia {
+  aspect-ratio: 4 / 3;
+  background: var(--cream);
+  overflow: hidden;
+}
+
+.presMedia img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.presBody {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.roleBadge {
+  display: inline-block;
+  align-self: flex-start;
+  background: var(--gold-soft);
+  color: #6b4e14;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  margin-bottom: 10px;
+}
+
+.presBody h3 {
+  margin: 0 0 8px;
+  font: 700 22px/1.25 var(--font-serif);
+  color: var(--navy);
+}
+
+.presBody p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.tenure {
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--navy2);
+}
+
+.bearersGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.media {
+  aspect-ratio: 4 / 3;
+  background: #eaeef3;
+  overflow: hidden;
+}
+
+.media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.cardBody {
+  padding: 13px;
+}
+
+.role {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--gold);
+  display: block;
+  margin-bottom: 4px;
+}
+
+.cardBody h3 {
+  margin: 0 0 4px;
+  font: 700 15px/1.3 var(--font-serif);
+  color: var(--navy);
+}
+
+.cardBody p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.execHeading {
+  margin: 22px 0 12px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.execGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.execCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.execCard img {
+  width: 54px;
+  height: 54px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--cream);
+}
+
+.execCard strong {
+  display: block;
+  font: 700 14px/1.25 var(--font-serif);
+  color: var(--navy);
+}
+
+.execCard span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: 0.95fr 1.35fr;
+    align-items: stretch;
+  }
+
+  .presidentCard {
+    grid-template-columns: 1fr;
+  }
+
+  .presMedia {
+    aspect-ratio: 4 / 3.4;
+  }
+
+  .execGrid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

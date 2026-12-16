@@ -1,0 +1,99 @@
+.authPage {
+  min-height: calc(100vh - 140px);
+  display: grid;
+  place-items: center;
+  padding: 40px 16px;
+  background: var(--cream);
+}
+
+.adminAuthPage {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 40px 16px;
+  background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 100%);
+}
+
+.authCard {
+  width: min(460px, 100%);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 28px;
+  box-shadow: var(--shadow);
+}
+
+.authCard h1 {
+  margin: 6px 0 6px;
+  font: 700 24px / 1.2 var(--font-serif);
+  color: var(--navy);
+}
+
+.subtitle {
+  margin: 0 0 20px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.form {
+  display: grid;
+  gap: 13px;
+}
+
+.fieldGroup {
+  display: grid;
+  gap: 5px;
+}
+
+.fieldGroup label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--navy2);
+}
+
+.errorBox {
+  background: var(--urgent-soft);
+  color: var(--urgent);
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.successBox {
+  background: var(--green-soft);
+  color: var(--green);
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.linksRow {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.linksRow a {
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.linksRow a:hover {
+  text-decoration: underline;
+}
+
+.demoNote {
+  margin-top: 14px;
+  background: var(--gold-soft);
+  color: #6b4e14;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+}

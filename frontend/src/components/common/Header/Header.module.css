@@ -1,0 +1,276 @@
+.topline {
+  background: var(--navy-deep);
+  color: #dce5ed;
+  font-size: 12px;
+  padding: 7px 0;
+}
+
+.toplineInner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.topline a {
+  color: #f1d59f;
+}
+
+.header {
+  background: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 2px 14px rgba(16, 38, 63, 0.04);
+}
+
+.headerGrid {
+  min-height: 88px;
+  padding: 8px 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+}
+
+.navLeft {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 24px;
+  padding-right: 16px;
+}
+
+.navRightZone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-left: 16px;
+}
+
+.navRight {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.navLink {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 6px 0;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.navLink:hover,
+.navLinkActive {
+  color: var(--gold);
+  border-bottom-color: var(--gold);
+}
+
+.brandCentered {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.brandCrest {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #d9c18e;
+  background: #fdfbf6;
+  display: grid;
+  place-items: center;
+  color: var(--navy);
+  flex-shrink: 0;
+}
+
+.brandCentered strong {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 1.15;
+  color: var(--navy);
+}
+
+.brandCentered small {
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.headerIcons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.iconAction {
+  position: relative;
+  background: none;
+  border: 0;
+  padding: 6px;
+  min-width: 38px;
+  min-height: 38px;
+  color: var(--navy);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.iconAction:hover {
+  color: var(--gold);
+  transform: translateY(-1px);
+}
+
+.iconAction::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  background: var(--navy-deep);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 5px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+  z-index: 40;
+}
+
+.iconAction:hover::after,
+.iconAction:focus-visible::after {
+  opacity: 1;
+}
+
+.hamburgerTrigger {
+  display: none;
+  background: none;
+  border: 0;
+  padding: 6px;
+  min-width: 42px;
+  min-height: 42px;
+  color: var(--navy);
+  align-items: center;
+  justify-content: center;
+}
+
+.drawerMask {
+  position: fixed;
+  inset: 0;
+  background: rgba(11, 28, 46, 0.58);
+  z-index: 120;
+}
+
+.mobileDrawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(300px, 84vw);
+  background: #fff;
+  z-index: 130;
+  display: flex;
+  flex-direction: column;
+  border-right: 3px solid var(--gold);
+  overflow-y: auto;
+}
+
+.drawerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 18px;
+  background: var(--navy);
+  color: #fff;
+}
+
+.drawerNav {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.drawerNav a {
+  display: flex;
+  justify-content: space-between;
+  padding: 13px 18px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--navy);
+  border-bottom: 1px solid var(--line);
+}
+
+.drawerFoot {
+  margin-top: auto;
+  padding: 16px;
+  background: var(--cream);
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 960px) {
+  .headerGrid {
+    min-height: 70px;
+    grid-template-columns: 44px 1fr auto;
+    gap: 8px;
+  }
+  .navLeft,
+  .navRight {
+    display: none;
+  }
+  .navRightZone {
+    padding-left: 0;
+    justify-content: flex-end;
+  }
+  .hamburgerTrigger {
+    display: inline-flex;
+  }
+  .brandCrest {
+    width: 36px;
+    height: 36px;
+  }
+  .brandCentered strong {
+    font-size: 14px;
+  }
+  .brandCentered small {
+    display: none;
+  }
+  .headerIcons {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 640px) {
+  .toplineInner {
+    justify-content: center;
+    text-align: center;
+  }
+  .toplineRight {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .brandCentered strong {
+    font-size: 13px;
+  }
+  .iconAction {
+    min-width: 34px;
+    min-height: 36px;
+    padding: 4px;
+  }
+}

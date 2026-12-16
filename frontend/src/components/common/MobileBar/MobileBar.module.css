@@ -1,0 +1,33 @@
+.mobilebar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .mobilebar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: #fff;
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -5px 20px rgba(16, 38, 63, 0.08);
+    padding: 7px 5px calc(7px + env(safe-area-inset-bottom));
+  }
+
+  .mobilebar a {
+    text-align: center;
+    font-size: 10px;
+    color: #536477;
+    font-weight: 700;
+  }
+
+  .mobilebar b {
+    display: block;
+    font-size: 16px;
+    line-height: 1.35;
+    color: var(--navy);
+  }
+}

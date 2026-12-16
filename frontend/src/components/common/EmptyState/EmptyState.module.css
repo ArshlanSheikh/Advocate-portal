@@ -1,0 +1,14 @@
+.empty {
+  background: #fff;
+  border: 1px dashed #cbd5df;
+  border-radius: 10px;
+  padding: 28px 18px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.empty strong {
+  display: block;
+  color: var(--navy);
+  margin-bottom: 4px;
+}

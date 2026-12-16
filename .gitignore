@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Environment & Secrets
+.env
+.env.local
+backend/.env
+frontend/.env
+
+# Build Outputs
+frontend/dist/
+dist/
+
+# Uploaded Files & Logs
+backend/uploads/
+uploads/
+*.log
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db

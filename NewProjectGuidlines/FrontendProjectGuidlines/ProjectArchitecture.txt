@@ -1,0 +1,184 @@
+frontend/
+├── public/
+│   └── favicon.ico
+│
+├── src/
+│   ├── main.jsx
+│   ├── App.jsx
+│   ├── index.css
+│   │
+│   ├── assets/
+│   │   ├── images/
+│   │   └── icons/
+│   │
+│   ├── components/
+│   │   ├── common/
+│   │   │   ├── Header/
+│   │   │   ├── Footer/
+│   │   │   ├── Layout/
+│   │   │   ├── BackToTop/
+│   │   │   └── Loader/
+│   │   │
+│   │   ├── auth/
+│   │   │   ├── Login/
+│   │   │   ├── Signup/
+│   │   │   ├── AuthProvider/
+│   │   │   └── RequireAdmin/
+│   │   │
+│   │   ├── Hero/
+│   │   ├── Services/
+│   │   ├── WhyUs/
+│   │   ├── Process/
+│   │   ├── Projects/
+│   │   ├── Team/
+│   │   ├── Trainings/
+│   │   ├── FAQ/
+│   │   │
+│   │   └── admin/
+│   │       ├── AdminLayout/
+│   │       ├── AdminSidebar/
+│   │       ├── AdminHeader/
+│   │       └── CmsTableModal/
+│   │
+│   ├── pages/
+│   │   ├── Home/
+│   │   │   ├── Home.jsx
+│   │   │   └── Home.module.css
+│   │   ├── About/
+│   │   │   ├── About.jsx
+│   │   │   └── About.module.css
+│   │   ├── Contact/
+│   │   │   ├── Contact.jsx
+│   │   │   └── Contact.module.css
+│   │   ├── TrainingDetail/
+│   │   │   ├── TrainingDetail.jsx
+│   │   │   └── TrainingDetail.module.css
+│   │   └── Admin/
+│   │
+│   ├── hooks/
+│   ├── services/
+│   │   ├── api.js
+│   │   ├── cmsService.js
+│   │   └── fallbackData.js
+│   │
+│   └── routes/
+│       └── AppRoutes.jsx
+│
+├── .env
+├── .gitignore
+├── index.html
+├── package.json
+├── package-lock.json
+└── vite.config.js
+
+
+
+
+
+
+
+
+frontend/
+├── public/
+│   └── favicon.ico
+├── src/
+│   ├── main.jsx
+│   ├── App.jsx
+│   ├── index.css
+│   │
+│   ├── assets/
+│   │   ├── images/
+│   │   └── icons/
+│   │
+│   ├── components/
+│   │   ├── common/
+│   │   │   ├── Loader/
+│   │   │   │   ├── Loader.jsx
+│   │   │   │   └── Loader.module.css
+│   │   │   ├── Header/
+│   │   │   │   ├── Header.jsx
+│   │   │   │   └── Header.module.css
+│   │   │   ├── Footer/
+│   │   │   │   ├── Footer.jsx
+│   │   │   │   └── Footer.module.css
+│   │   │   └── BackToTop/
+│   │   │       ├── BackToTop.jsx
+│   │   │       └── BackToTop.module.css
+│   │   │
+│   │   ├── Hero/
+│   │   │   ├── Hero.jsx
+│   │   │   └── Hero.module.css
+│   │   ├── Services/
+│   │   │   ├── Services.jsx
+│   │   │   └── Services.module.css
+│   │   ├── WhyUs/
+│   │   │   ├── WhyUs.jsx
+│   │   │   └── WhyUs.module.css
+│   │   ├── Process/
+│   │   │   ├── Process.jsx
+│   │   │   └── Process.module.css
+│   │   ├── Projects/
+│   │   │   ├── Projects.jsx
+│   │   │   └── Projects.module.css
+│   │   ├── Team/
+│   │   │   ├── Team.jsx
+│   │   │   └── Team.module.css
+│   │   ├── Trainings/
+│   │   │   ├── Trainings.jsx
+│   │   │   └── Trainings.module.css
+│   │   ├── FAQ/
+│   │   │   ├── FAQ.jsx
+│   │   │   └── FAQ.module.css
+│   │   │
+│   │   ├── auth/
+│   │   │   ├── LoginForm/
+│   │   │   │   ├── LoginForm.jsx
+│   │   │   │   └── LoginForm.module.css
+│   │   │   └── SignupForm/
+│   │   │       ├── SignupForm.jsx
+│   │   │       └── SignupForm.module.css
+│   │   │
+│   │   └── admin/
+│   │       ├── AdminSidebar/
+│   │       │   ├── AdminSidebar.jsx
+│   │       │   └── AdminSidebar.module.css
+│   │       ├── AdminHeader/
+│   │       │   ├── AdminHeader.jsx
+│   │       │   └── AdminHeader.module.css
+│   │       └── CmsTableModal/
+│   │           ├── CmsTableModal.jsx
+│   │           └── CmsTableModal.module.css
+│   │
+│   ├── layouts/
+│   │   ├── MainLayout/
+│   │   └── AdminLayout/
+│   │
+│   ├── pages/
+│   │   ├── Home/
+│   │   │   ├── Home.jsx
+│   │   │   └── Home.module.css
+│   │   ├── About/
+│   │   ├── Contact/
+│   │   ├── TrainingDetail/
+│   │   ├── Login/
+│   │   ├── Signup/
+│   │   └── Admin/
+│   │
+│   ├── context/             # AuthProvider.jsx
+│   ├── hooks/               # useAuth.js, useFetch.js
+│   ├── services/            # api.js, cmsService.js
+│   ├── data/                # fallbackData.js
+│   ├── utils/               # formatDate.js, validators.js
+│   ├── constants/           # roles.js, paths.js
+│   │
+│   └── routes/
+│       ├── AppRoutes.jsx
+│       └── RequireAdmin.jsx
+│
+├── .env
+├── .env.example
+├── .gitignore
+├── index.html
+├── package.json
+├── package-lock.json
+└── vite.config.js

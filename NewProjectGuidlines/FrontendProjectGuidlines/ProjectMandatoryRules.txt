@@ -1,0 +1,29 @@
+Important practices
+- Centralized API configuration.
+- Environment variables for API base URLs.
+- Consistent error handling.
+- Request cancellation.
+- Request timeout handling.
+
+
+- Handling expired sessions.
+- Preventing duplicate requests.
+- Handling network disconnections.
+- Handling unexpected response structures.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,461 @@
+import crypto from "crypto";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import User from "../users/user.model.js";
+import MemberProfile from "../members/member.model.js";
+import { RefreshToken, PasswordResetToken } from "./auth.model.js";
+import { resolvePermissions } from "./auth.middleware.js";
+
+const REFRESH_COOKIE_NAME = "bar_refresh_token";
+
+const hashToken = (rawToken) =>
+  crypto.createHash("sha256").update(rawToken).digest("hex");
+
+const signAccessToken = (user) =>
+  jwt.sign(
+    { sub: user._id.toString(), role: user.role },
+    process.env.JWT_ACCESS_SECRET,
+    { expiresIn: process.env.JWT_ACCESS_EXPIRES || "15m" }
+  );
+
+const getRefreshExpiryDate = () => {
+  const days = Number(process.env.JWT_REFRESH_EXPIRES_DAYS || 7);
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+};
+
+const setRefreshCookie = (res, rawToken) => {
+  res.cookie(REFRESH_COOKIE_NAME, rawToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    expires: getRefreshExpiryDate(),
+    path: "/api/v1/auth",
+  });
+};
+
+const issueSession = async (user, req, res) => {
+  const accessToken = signAccessToken(user);
+  const rawRefresh = crypto.randomBytes(40).toString("hex");
+  const tokenHash = hashToken(rawRefresh);
+
+  await RefreshToken.create({
+    userId: user._id,
+    tokenHash,
+    expiresAt: getRefreshExpiryDate(),
+    userAgent: req.headers["user-agent"] || "",
+    ipAddress: req.ip || "",
+  });
+
+  setRefreshCookie(res, rawRefresh);
+
+  return {
+    accessToken,
+    user: {
+      id: user._id.toString(),
+      fullName: user.fullName,
+      email: user.email,
+      mobile: user.mobile,
+      role: user.role,
+      accountStatus: user.accountStatus,
+      isEmailVerified: user.isEmailVerified,
+      permissions: resolvePermissions(user.role, user.customPermissions),
+    },
+  };
+};
+
+const register = async (req, res, next) => {
+  try {
+    const incoming = req.body || {};
+    const requiredFields = ["fullName", "email", "mobile", "password"];
+    const missingFields = requiredFields.filter(
+      (f) => incoming[f] === null || incoming[f] === undefined || String(incoming[f]).trim() === ""
+    );
+
+    if (missingFields.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Required fields are missing",
+        data: null,
+        error: missingFields,
+      });
+    }
+
+    const email = String(incoming.email).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address",
+        data: null,
+        error: ["email"],
+      });
+    }
+
+    if (String(incoming.password).length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters long",
+        data: null,
+        error: ["password"],
+      });
+    }
+
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: "An account with this email already exists",
+        data: null,
+        error: ["email"],
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(String(incoming.password), 12);
+
+    // Explicitly enforce role: "member" — never trust client-supplied role
+    const user = await User.create({
+      fullName: String(incoming.fullName).trim(),
+      email,
+      mobile: String(incoming.mobile).trim(),
+      passwordHash,
+      role: "member",
+      accountStatus: "active",
+    });
+
+    await MemberProfile.create({
+      userId: user._id,
+      fullName: user.fullName,
+      enrollmentNumber: incoming.enrollmentNumber
+        ? String(incoming.enrollmentNumber).trim().toUpperCase()
+        : undefined,
+      stateBarCouncil: incoming.stateBarCouncil
+        ? String(incoming.stateBarCouncil).trim()
+        : "State Bar Council",
+      verificationStatus: "incomplete",
+    });
+
+    const session = await issueSession(user, req, res);
+
+    return res.status(201).json({
+      success: true,
+      message: "Registration successful",
+      data: session,
+      error: null,
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Email or enrollment number already registered",
+        data: null,
+        error: err.keyValue,
+      });
+    }
+    next(err);
+  }
+};
+
+const loginWithRoles = async (req, res, next, allowedRoles = null) => {
+  try {
+    const incoming = req.body || {};
+    const requiredFields = ["email", "password"];
+    const missingFields = requiredFields.filter(
+      (f) => incoming[f] === null || incoming[f] === undefined || String(incoming[f]).trim() === ""
+    );
+
+    if (missingFields.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Email and password are required",
+        data: null,
+        error: missingFields,
+      });
+    }
+
+    const email = String(incoming.email).trim().toLowerCase();
+    const user = await User.findOne({ email }).select("+passwordHash");
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password",
+        data: null,
+        error: "INVALID_CREDENTIALS",
+      });
+    }
+
+    const passwordMatches = await bcrypt.compare(String(incoming.password), user.passwordHash);
+    if (!passwordMatches) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password",
+        data: null,
+        error: "INVALID_CREDENTIALS",
+      });
+    }
+
+    if (user.accountStatus !== "active") {
+      return res.status(403).json({
+        success: false,
+        message: "Your account is suspended or deactivated",
+        data: null,
+        error: "ACCOUNT_INACTIVE",
+      });
+    }
+
+    if (Array.isArray(allowedRoles) && !allowedRoles.includes(user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: "Administrative authorization required for this portal",
+        data: null,
+        error: "FORBIDDEN",
+      });
+    }
+
+    user.lastLoginAt = new Date();
+    await user.save();
+
+    const session = await issueSession(user, req, res);
+
+    return res.status(200).json({
+      success: true,
+      message: "Login successful",
+      data: session,
+      error: null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const login = (req, res, next) => loginWithRoles(req, res, next, null);
+
+const adminLogin = (req, res, next) =>
+  loginWithRoles(req, res, next, ["committee_staff", "admin", "super_admin"]);
+
+const refresh = async (req, res, next) => {
+  try {
+    const rawRefresh = req.cookies?.[REFRESH_COOKIE_NAME];
+    if (!rawRefresh) {
+      return res.status(401).json({
+        success: false,
+        message: "Refresh token missing",
+        data: null,
+        error: "NO_REFRESH_TOKEN",
+      });
+    }
+
+    const currentHash = hashToken(rawRefresh);
+    const tokenDoc = await RefreshToken.findOne({ tokenHash: currentHash });
+
+    if (!tokenDoc) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid refresh token",
+        data: null,
+        error: "INVALID_REFRESH_TOKEN",
+      });
+    }
+
+    // Reuse detection: if a previously rotated/revoked token is replayed, revoke all tokens for this user
+    if (tokenDoc.revokedAt) {
+      await RefreshToken.updateMany(
+        { userId: tokenDoc.userId, revokedAt: null },
+        { $set: { revokedAt: new Date() } }
+      );
+      res.clearCookie(REFRESH_COOKIE_NAME, { path: "/api/v1/auth" });
+      return res.status(401).json({
+        success: false,
+        message: "Session invalidated for security. Please log in again.",
+        data: null,
+        error: "TOKEN_REUSE_DETECTED",
+      });
+    }
+
+    if (tokenDoc.expiresAt < new Date()) {
+      return res.status(401).json({
+        success: false,
+        message: "Session expired. Please log in again.",
+        data: null,
+        error: "REFRESH_EXPIRED",
+      });
+    }
+
+    const user = await User.findById(tokenDoc.userId);
+    if (!user || user.accountStatus !== "active") {
+      return res.status(401).json({
+        success: false,
+        message: "Account unavailable",
+        data: null,
+        error: "UNAUTHORIZED",
+      });
+    }
+
+    const nextRawRefresh = crypto.randomBytes(40).toString("hex");
+    const nextHash = hashToken(nextRawRefresh);
+
+    tokenDoc.revokedAt = new Date();
+    tokenDoc.replacedByTokenHash = nextHash;
+    await tokenDoc.save();
+
+    await RefreshToken.create({
+      userId: user._id,
+      tokenHash: nextHash,
+      expiresAt: getRefreshExpiryDate(),
+      userAgent: req.headers["user-agent"] || "",
+      ipAddress: req.ip || "",
+    });
+
+    setRefreshCookie(res, nextRawRefresh);
+
+    return res.status(200).json({
+      success: true,
+      message: "Token refreshed",
+      data: {
+        accessToken: signAccessToken(user),
+        user: {
+          id: user._id.toString(),
+          fullName: user.fullName,
+          email: user.email,
+          mobile: user.mobile,
+          role: user.role,
+          permissions: resolvePermissions(user.role, user.customPermissions),
+        },
+      },
+      error: null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const logout = async (req, res, next) => {
+  try {
+    const rawRefresh = req.cookies?.[REFRESH_COOKIE_NAME];
+    if (rawRefresh) {
+      await RefreshToken.updateOne(
+        { tokenHash: hashToken(rawRefresh), revokedAt: null },
+        { $set: { revokedAt: new Date() } }
+      );
+    }
+
+    res.clearCookie(REFRESH_COOKIE_NAME, { path: "/api/v1/auth" });
+
+    return res.status(200).json({
+      success: true,
+      message: "Logged out successfully",
+      data: null,
+      error: null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const forgotPassword = async (req, res, next) => {
+  try {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Email is required",
+        data: null,
+        error: ["email"],
+      });
+    }
+
+    const user = await User.findOne({ email });
+    let devResetToken = null;
+
+    if (user) {
+      const rawToken = crypto.randomBytes(32).toString("hex");
+      await PasswordResetToken.create({
+        userId: user._id,
+        tokenHash: hashToken(rawToken),
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      });
+      if (process.env.NODE_ENV === "development") {
+        devResetToken = rawToken;
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "If an account exists for that email, password reset instructions have been issued.",
+      data: devResetToken ? { devResetToken } : null,
+      error: null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const resetPassword = async (req, res, next) => {
+  try {
+    const { token, newPassword } = req.body || {};
+    if (!token || !newPassword || String(newPassword).length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid reset token and a new password (min 8 characters) are required",
+        data: null,
+        error: ["token", "newPassword"],
+      });
+    }
+
+    const resetDoc = await PasswordResetToken.findOne({
+      tokenHash: hashToken(String(token)),
+      usedAt: null,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (!resetDoc) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired password reset token",
+        data: null,
+        error: "INVALID_RESET_TOKEN",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(String(newPassword), 12);
+    await User.updateOne({ _id: resetDoc.userId }, { $set: { passwordHash } });
+    resetDoc.usedAt = new Date();
+    await resetDoc.save();
+
+    // Revoke all existing sessions on password reset
+    await RefreshToken.updateMany(
+      { userId: resetDoc.userId, revokedAt: null },
+      { $set: { revokedAt: new Date() } }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset successfully. Please sign in with your new password.",
+      data: null,
+      error: null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getMe = async (req, res) => {
+  return res.status(200).json({
+    success: true,
+    message: "Current user retrieved",
+    data: {
+      user: req.user,
+    },
+    error: null,
+  });
+};
+
+export {
+  register,
+  login,
+  adminLogin,
+  refresh,
+  logout,
+  forgotPassword,
+  resetPassword,
+  getMe,
+};
