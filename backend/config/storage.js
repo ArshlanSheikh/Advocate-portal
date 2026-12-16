@@ -4,7 +4,7 @@ import crypto from "crypto";
 import multer from "multer";
 
 const ROOT_UPLOAD_DIR = path.resolve(process.cwd(), process.env.UPLOAD_DIR || "uploads");
-const PUBLIC_SUBDIRS = ["images", "notices", "gallery", "committee", "avatars"];
+const PUBLIC_SUBDIRS = ["images", "gallery", "committee", "avatars"];
 const PRIVATE_SUBDIRS = ["documents"];
 
 const ensureUploadDirs = () => {
@@ -53,17 +53,6 @@ export const uploadPublicImage = (folder = "images") =>
       cb(null, true);
     },
   });
-
-export const uploadNoticeAttachment = multer({
-  storage: createDiskStorage("public", "notices"),
-  limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    if (!DOC_MIMES.has(file.mimetype)) {
-      return cb(new Error("Only PDF, JPEG, or PNG files up to 5 MB are allowed."));
-    }
-    cb(null, true);
-  },
-});
 
 export const uploadPrivateDocument = multer({
   storage: createDiskStorage("private", "documents"),

@@ -6,6 +6,7 @@ import { memberService } from "../../services/memberService.js";
 import Loader from "../../components/common/Loader/Loader.jsx";
 import EmptyState from "../../components/common/EmptyState/EmptyState.jsx";
 import { formatDate, getStatusVariant } from "../../utils/formatters.js";
+import { STATIC_NOTICES } from "../../data/staticNotices.js";
 import styles from "./MemberPages.module.css";
 
 const MemberDashboard = () => {
@@ -17,7 +18,7 @@ const MemberDashboard = () => {
 
   const completion = data?.completionPercentage ?? 0;
   const membership = data?.membership;
-  const latestNotices = data?.latestNotices || [];
+  const latestNotices = STATIC_NOTICES.slice(0, 4);
   const upcomingEvents = data?.upcomingEvents || [];
 
   return (
@@ -99,8 +100,8 @@ const MemberDashboard = () => {
             <div style={{ display: "grid", gap: 10 }}>
               {latestNotices.map((n) => (
                 <Link
-                  key={n._id}
-                  to={`${PATHS.NOTICES}/${n._id}`}
+                  key={n.id}
+                  to={PATHS.NOTICES}
                   style={{
                     display: "block",
                     padding: "10px 12px",
@@ -108,8 +109,8 @@ const MemberDashboard = () => {
                     borderRadius: 8,
                   }}
                 >
-                  <div style={{ fontSize: 11.5, color: "var(--muted)", fontWeight: 700 }}>
-                    {formatDate(n.publishedAt)}
+                  <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>
+                    {n.dateLabel}
                   </div>
                   <strong style={{ color: "var(--navy)", fontSize: 14 }}>{n.title}</strong>
                 </Link>

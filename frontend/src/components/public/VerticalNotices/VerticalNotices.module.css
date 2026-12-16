@@ -1,43 +1,205 @@
-.grid {
-  display: grid;
-  grid-template-columns: 1.35fr 0.65fr;
-  gap: 17px;
-  align-items: start;
+/* Desktop: Restored Original Vertical Scrolling Feed | Mobile: Clean Text List */
+.wrapper {
+  width: 100%;
 }
 
 .sliderCard {
-  padding: 0;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   overflow: hidden;
 }
 
 .bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 18px;
-  background: #f9fafb;
-  border-bottom: 1px solid var(--line);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--navy);
+  display: none;
 }
 
 .viewport {
-  height: 396px;
-  overflow: hidden;
   position: relative;
 }
 
 .track {
   display: flex;
   flex-direction: column;
-  animation: verticalNotices 28s linear infinite;
 }
 
-.viewport:hover .track,
-.viewport:focus-within .track,
-.paused .track {
-  animation-play-state: paused;
+.dupItem {
+  display: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #ffffff;
+}
+
+.card:last-child {
+  border-bottom: 0;
+}
+
+.priority {
+  border-left: 3px solid var(--urgent);
+}
+
+.datebox {
+  display: none;
+}
+
+.body {
+  width: 100%;
+  min-width: 0;
+}
+
+.mobileMeta {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.desktopTag {
+  display: none;
+}
+
+.body h3 {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+  margin: 0 0 4px;
+  color: var(--navy);
+}
+
+.body p {
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+
+.readBtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.readBtn:hover {
+  text-decoration: underline;
+}
+
+/* Desktop Design Restored (Original Continuous Vertical Feed with Datebox + Text Content) */
+@media (min-width: 768px) {
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    background: #f9fafb;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  .viewport {
+    height: 396px;
+    overflow: hidden;
+  }
+
+  .track {
+    animation: verticalNotices 28s linear infinite;
+  }
+
+  .viewport:hover .track,
+  .viewport:focus-within .track,
+  .paused .track {
+    animation-play-state: paused;
+  }
+
+  .dupItem {
+    display: flex;
+  }
+
+  .card {
+    flex-direction: row;
+    gap: 14px;
+    padding: 16px 18px;
+    align-items: flex-start;
+    transition: background-color 0.15s ease;
+  }
+
+  .card:hover {
+    background: #fcfbf8;
+  }
+
+  .datebox {
+    width: 52px;
+    height: 56px;
+    border-radius: 8px;
+    background: var(--gold-soft);
+    display: grid;
+    place-content: center;
+    text-align: center;
+    flex: none;
+    color: var(--navy);
+  }
+
+  .datebox b {
+    font: 21px var(--font-serif);
+    line-height: 1;
+  }
+
+  .datebox small {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+
+  .mobileMeta {
+    display: none;
+  }
+
+  .desktopTag {
+    display: inline-block;
+    font-size: 11px;
+    color: var(--green);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .tagUrgent {
+    color: var(--urgent);
+  }
+
+  .body {
+    flex: 1;
+  }
+
+  .body h3 {
+    font-size: 15px;
+    margin: 2px 0 4px;
+  }
+
+  .body p {
+    font-size: 13px;
+    margin: 0 0 6px;
+  }
+
+  .readBtn {
+    min-height: 28px;
+  }
 }
 
 @keyframes verticalNotices {
@@ -49,157 +211,14 @@
   }
 }
 
-.card {
-  display: flex;
-  gap: 14px;
-  padding: 16px 18px;
-  border-bottom: 1px solid var(--line);
-  background: #fff;
-  align-items: flex-start;
-}
-
-.priority {
-  border-left: 3px solid var(--urgent);
-}
-
-.datebox {
-  width: 52px;
-  height: 56px;
-  border-radius: 8px;
-  background: var(--gold-soft);
-  display: grid;
-  place-content: center;
-  text-align: center;
-  flex: none;
-  color: var(--navy);
-}
-
-.datebox b {
-  font: 21px var(--font-serif);
-  line-height: 1;
-}
-
-.datebox small {
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.7px;
-  text-transform: uppercase;
-}
-
-.thumb {
-  width: 62px;
-  height: 62px;
-  border-radius: 8px;
-  object-fit: cover;
-  border: 1px solid var(--line);
-  flex-shrink: 0;
-}
-
-.body {
-  flex: 1;
-  min-width: 0;
-}
-
-.tag {
-  font-size: 10px;
-  color: var(--green);
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.tagUrgent {
-  color: var(--urgent);
-}
-
-.body h3 {
-  font-size: 14.5px;
-  margin: 2px 0 4px;
-  color: var(--navy);
-  line-height: 1.3;
-}
-
-.body p {
-  font-size: 12.5px;
-  color: var(--muted);
-  margin: 0 0 6px;
-}
-
-.readBtn {
-  background: none;
-  border: 0;
-  padding: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--green);
-}
-
-.quickPanel {
-  background: var(--navy);
-  color: #fff;
-}
-
-.quickPanel h3 {
-  font: 22px var(--font-serif);
-  margin: 0 0 8px;
-}
-
-.quickPanel p {
-  color: #c7d2dd;
-  font-size: 13px;
-  margin: 0;
-}
-
-.quickList {
-  display: grid;
-  gap: 9px;
-  margin-top: 18px;
-}
-
-.quickList a {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 11px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 7px;
-  font-size: 12.5px;
-  color: #fff;
-}
-
-.quickList a:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--gold);
-}
-
-.quickList a::after {
-  content: "\2197";
-  color: #e5c27c;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .track {
     animation: none;
   }
+
   .viewport {
     height: auto;
-    max-height: 420px;
+    max-height: 440px;
     overflow-y: auto;
-  }
-}
-
-@media (max-width: 780px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-  .viewport {
-    height: 365px;
-  }
-  .card {
-    padding: 13px 14px;
-    gap: 10px;
-  }
-  .thumb {
-    width: 48px;
-    height: 48px;
   }
 }

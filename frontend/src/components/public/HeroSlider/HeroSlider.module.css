@@ -1,14 +1,15 @@
+/* Fixed-Content Automatic Background Image Hero Slider */
 .hero {
   position: relative;
-  min-height: 490px;
+  min-height: 270px;
   background: var(--navy-deep);
-  color: #fff;
+  color: #ffffff;
   overflow: hidden;
   display: flex;
   align-items: center;
 }
 
-.slides {
+.mediaStage {
   position: absolute;
   inset: 0;
   z-index: 0;
@@ -24,140 +25,148 @@
 
 .slideActive {
   opacity: 1;
-  pointer-events: auto;
 }
 
 .slide img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 40%;
 }
 
-.scrim {
+/* Very subtle dark overlay strictly for text contrast — no glassmorphism */
+.overlay {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(
-    95deg,
-    rgba(11, 28, 46, 0.9) 0%,
-    rgba(16, 38, 63, 0.72) 55%,
-    rgba(11, 28, 46, 0.45) 100%
-  );
+  background: rgba(11, 28, 46, 0.36);
 }
 
 .contentWrap {
   position: relative;
   z-index: 2;
-  padding: 64px 0 74px;
   width: 100%;
+  padding: 28px 0;
 }
 
 .copy {
-  max-width: 650px;
-}
-
-.eyebrow {
-  color: #e3c17e;
-  text-transform: uppercase;
-  letter-spacing: 2px;
-  font-size: 11px;
-  font-weight: 800;
+  max-width: 540px;
 }
 
 .copy h1 {
-  font: clamp(30px, 4.8vw, 52px)/1.09 var(--font-serif);
-  margin: 12px 0 14px;
-  color: #fff;
-}
-
-.copy p {
-  color: #dde6ef;
-  font-size: 16px;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  line-height: 31px;
+  font-weight: 600;
   margin: 0;
-  max-width: 560px;
+  color: #ffffff;
+  max-width: 21ch;
 }
 
 .ctas {
   display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 24px;
-}
-
-.navBar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 20px;
-  z-index: 3;
-}
-
-.navInner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.dots {
-  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
+  margin-top: 16px;
 }
 
-.dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 0;
-  padding: 0;
-  background: rgba(255, 255, 255, 0.42);
-  transition: width 0.25s ease, background-color 0.25s ease;
+.ctaPrimary,
+.ctaSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex: 0 1 auto;
+  border: 1px solid transparent;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
-.dotActive {
-  width: 28px;
-  border-radius: 9px;
+.ctaPrimary {
   background: var(--gold);
+  color: #172536;
+  font-weight: 600;
 }
 
-.arrows {
-  display: flex;
-  gap: 8px;
+.ctaPrimary:hover {
+  background: #d7aa58;
 }
 
-.arrowBtn {
-  border: 1px solid rgba(255, 255, 255, 0.42);
-  background: rgba(11, 28, 46, 0.55);
-  color: #fff;
-  border-radius: 50%;
-  width: 36px;
-  height: 36px;
-  display: inline-grid;
-  place-items: center;
+.ctaSecondary {
+  background: transparent;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.78);
 }
 
-.arrowBtn:hover {
-  background: var(--gold);
-  border-color: var(--gold);
-  color: var(--navy-deep);
+.ctaSecondary:hover {
+  background: #ffffff;
+  color: var(--navy);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 360px) {
+  .ctaPrimary,
+  .ctaSecondary {
+    font-size: 11.5px;
+    padding: 7px 9px;
+  }
+}
+
+@media (min-width: 640px) {
   .hero {
-    min-height: 365px;
+    min-height: 330px;
   }
-  .contentWrap {
-    padding: 36px 0 64px;
-  }
+
   .copy h1 {
     font-size: 28px;
+    line-height: 36px;
   }
-  .copy p {
-    font-size: 14px;
+
+  .ctaPrimary,
+  .ctaSecondary {
+    min-height: 42px;
+    padding: 9px 15px;
+    font-size: 13px;
   }
-  .ctas a {
-    flex: 1;
-    min-width: 140px;
+}
+
+@media (min-width: 768px) {
+  .hero {
+    min-height: 390px;
+  }
+
+  .slide img {
+    object-position: center center;
+  }
+
+  .contentWrap {
+    padding: 48px 0;
+  }
+
+  .copy h1 {
+    font-size: 32px;
+    line-height: 40px;
+  }
+
+  .ctas {
+    margin-top: 20px;
+    gap: 10px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    min-height: 430px;
+  }
+
+  .copy h1 {
+    font-size: 36px;
+    line-height: 44px;
   }
 }

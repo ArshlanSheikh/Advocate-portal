@@ -81,42 +81,78 @@ const Contact = () => {
                 </div>
               )}
               <div style={{ display: "grid", gap: 12 }}>
-                <input
-                  className="field"
-                  required
-                  placeholder="Full Name"
-                  value={form.name}
-                  onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                />
-                <input
-                  className="field"
-                  type="email"
-                  required
-                  placeholder="Email Address"
-                  value={form.email}
-                  onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-                />
-                <input
-                  className="field"
-                  placeholder="Phone Number (Optional)"
-                  value={form.mobile}
-                  onChange={(e) => setForm((p) => ({ ...p, mobile: e.target.value }))}
-                />
-                <input
-                  className="field"
-                  required
-                  placeholder="Subject"
-                  value={form.subject}
-                  onChange={(e) => setForm((p) => ({ ...p, subject: e.target.value }))}
-                />
-                <textarea
-                  className="field"
-                  rows={5}
-                  required
-                  placeholder="Message..."
-                  value={form.message}
-                  onChange={(e) => setForm((p) => ({ ...p, message: e.target.value }))}
-                />
+                <div>
+                  <label htmlFor="contact-name" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--navy2)", marginBottom: 4 }}>
+                    Full Name *
+                  </label>
+                  <input
+                    id="contact-name"
+                    className="field"
+                    type="text"
+                    autoComplete="name"
+                    required
+                    placeholder="Enter your full name"
+                    value={form.name}
+                    onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="contact-email" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--navy2)", marginBottom: 4 }}>
+                    Email Address *
+                  </label>
+                  <input
+                    id="contact-email"
+                    className="field"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    placeholder="name@example.com"
+                    value={form.email}
+                    onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="contact-mobile" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--navy2)", marginBottom: 4 }}>
+                    Phone Number (Optional)
+                  </label>
+                  <input
+                    id="contact-mobile"
+                    className="field"
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="+91..."
+                    value={form.mobile}
+                    onChange={(e) => setForm((p) => ({ ...p, mobile: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="contact-subject" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--navy2)", marginBottom: 4 }}>
+                    Subject *
+                  </label>
+                  <input
+                    id="contact-subject"
+                    className="field"
+                    type="text"
+                    required
+                    placeholder="Enquiry subject"
+                    value={form.subject}
+                    onChange={(e) => setForm((p) => ({ ...p, subject: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="contact-message" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--navy2)", marginBottom: 4 }}>
+                    Message *
+                  </label>
+                  <textarea
+                    id="contact-message"
+                    className="field"
+                    rows={5}
+                    required
+                    placeholder="Write your enquiry..."
+                    value={form.message}
+                    onChange={(e) => setForm((p) => ({ ...p, message: e.target.value }))}
+                  />
+                </div>
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
                   {submitting ? "Sending..." : "Send Message"}
                 </button>

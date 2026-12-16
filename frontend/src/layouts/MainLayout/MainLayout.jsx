@@ -4,7 +4,7 @@ import Footer from "../../components/common/Footer/Footer.jsx";
 import MobileBar from "../../components/common/MobileBar/MobileBar.jsx";
 
 const MainLayout = ({ settings }) => (
-  <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+  <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
     <Header settings={settings} />
     <main style={{ flex: 1 }}>
       <Outlet />

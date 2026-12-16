@@ -7,7 +7,7 @@ const AnnouncementMarquee = ({ notices = [], onSelectNotice }) => {
     <div className={styles.group} aria-hidden={ariaHidden}>
       {notices.map((n) => (
         <button
-          key={`${ariaHidden ? "dup" : "main"}-${n._id}`}
+          key={`${ariaHidden ? "dup" : "main"}-${n.id || n._id || n.title}`}
           type="button"
           className={styles.item}
           tabIndex={ariaHidden ? -1 : 0}

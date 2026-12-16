@@ -73,7 +73,7 @@ const Signup = () => {
             />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <div className={styles.twoColRow}>
             <div className={styles.fieldGroup}>
               <label htmlFor="reg-email">Email Address</label>
               <input
@@ -98,7 +98,7 @@ const Signup = () => {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <div className={styles.twoColRow}>
             <div className={styles.fieldGroup}>
               <label htmlFor="reg-enroll">Enrollment Number</label>
               <input
@@ -120,7 +120,7 @@ const Signup = () => {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <div className={styles.twoColRow}>
             <div className={styles.fieldGroup}>
               <label htmlFor="reg-pass">Password (min 8 chars)</label>
               <input

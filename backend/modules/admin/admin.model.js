@@ -88,21 +88,6 @@ const siteSettingSchema = new mongoose.Schema(
         "An independent, scholarly, and well-supported Bar is the cornerstone of constitutional justice. Our digital portal unifies member services, circulars, and transparent governance.",
     },
     marqueeEnabled: { type: Boolean, default: true },
-    heroSlides: {
-      type: [
-        {
-          eyebrow: String,
-          title: String,
-          description: String,
-          imageUrl: String,
-          cta1Label: String,
-          cta1Link: String,
-          cta2Label: String,
-          cta2Link: String,
-        },
-      ],
-      default: [],
-    },
   },
   { timestamps: true }
 );

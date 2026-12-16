@@ -32,8 +32,9 @@
 
 .name {
   margin: 0 0 3px;
-  font: 700 16px/1.25 var(--font-serif);
+  font: 600 15px/1.3 var(--font-serif);
   color: var(--navy);
+  overflow-wrap: anywhere;
 }
 
 .meta {

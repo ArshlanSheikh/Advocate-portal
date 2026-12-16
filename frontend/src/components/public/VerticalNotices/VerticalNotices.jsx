@@ -1,62 +1,51 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { PATHS } from "../../../constants/paths.js";
-import { useAuth } from "../../../hooks/useAuth.js";
+import { STATIC_NOTICES } from "../../../data/staticNotices.js";
+import Modal from "../../common/Modal/Modal.jsx";
 import styles from "./VerticalNotices.module.css";
 
-const formatNoticeDate = (dateStr) => {
-  const d = dateStr ? new Date(dateStr) : new Date();
-  return {
-    day: String(d.getDate()).padStart(2, "0"),
-    month: d.toLocaleString("en-US", { month: "short" }).toUpperCase(),
-  };
-};
-
-const VerticalNotices = ({ notices = [], onSelectNotice }) => {
+const VerticalNotices = ({ notices = STATIC_NOTICES }) => {
   const [paused, setPaused] = useState(false);
-  const { isAuthenticated } = useAuth();
+  const [activeNotice, setActiveNotice] = useState(null);
 
   const renderSet = (dup = false) =>
-    notices.map((n) => {
-      const dt = formatNoticeDate(n.publishedAt || n.createdAt);
-      return (
-        <article
-          key={`${dup ? "dup" : "orig"}-${n._id}`}
-          className={`${styles.card} ${n.isPriority ? styles.priority : ""}`}
-          aria-hidden={dup}
-        >
-          <div className={styles.datebox}>
-            <b>{dt.day}</b>
-            <small>{dt.month}</small>
+    notices.map((n) => (
+      <article
+        key={`${dup ? "dup" : "orig"}-${n.id || n.title}`}
+        className={`${styles.card} ${n.isPriority ? styles.priority : ""} ${dup ? styles.dupItem : ""}`}
+        aria-hidden={dup}
+      >
+        <div className={styles.datebox} aria-hidden="true">
+          <b>{n.desktopDay}</b>
+          <small>{n.desktopMonth}</small>
+        </div>
+
+        <div className={styles.body}>
+          <div className={styles.mobileMeta}>
+            {n.dateLabel}
+            {n.categoryLabel ? ` \u2022 ${n.categoryLabel}` : ""}
           </div>
-          <img
-            src={n.thumbnailUrl || "/images/notice-doc-thumb.svg"}
-            alt={dup ? "" : n.title}
-            className={styles.thumb}
-            loading="lazy"
-          />
-          <div className={styles.body}>
-            <span className={`${styles.tag} ${n.isPriority ? styles.tagUrgent : ""}`}>
-              {n.isPriority ? `Urgent • ${n.category}` : n.category}
-            </span>
-            <h3>{n.title}</h3>
-            <p>{n.summary}</p>
-            <button
-              type="button"
-              className={styles.readBtn}
-              tabIndex={dup ? -1 : 0}
-              onClick={() => onSelectNotice?.(n)}
-            >
-              Read More &rarr;
-            </button>
-          </div>
-        </article>
-      );
-    });
+
+          <span className={`${styles.desktopTag} ${n.isPriority ? styles.tagUrgent : ""}`}>
+            {n.isPriority ? `Urgent \u2022 ${n.categoryLabel}` : n.categoryLabel}
+          </span>
+
+          <h3>{n.title}</h3>
+          <p>{n.summary}</p>
+          <button
+            type="button"
+            className={styles.readBtn}
+            tabIndex={dup ? -1 : 0}
+            onClick={() => setActiveNotice(n)}
+          >
+            Read More &rarr;
+          </button>
+        </div>
+      </article>
+    ));
 
   return (
-    <div className={styles.grid}>
-      <div className={`card ${styles.sliderCard}`}>
+    <div className={styles.wrapper}>
+      <div className={styles.sliderCard}>
         <div className={styles.bar}>
           <span>Live Notice Feed (Hover to pause)</span>
           <button
@@ -76,21 +65,28 @@ const VerticalNotices = ({ notices = [], onSelectNotice }) => {
         </div>
       </div>
 
-      <aside className={`card ${styles.quickPanel}`}>
-        <h3>Member Quick Access</h3>
-        <p>Frequently used services and important member links in one place.</p>
-        <div className={styles.quickList}>
-          <Link to={isAuthenticated ? PATHS.MEMBER_DASHBOARD : PATHS.LOGIN}>
-            {isAuthenticated ? "Member dashboard" : "Member login / profile"}
-          </Link>
-          <Link to={isAuthenticated ? PATHS.MEMBER_PAYMENTS : PATHS.MEMBERSHIP_INFO}>
-            Pay membership fee
-          </Link>
-          <Link to={PATHS.RESOURCES}>Official legal resources</Link>
-          <Link to={PATHS.DIRECTORY}>Advocate directory</Link>
-          <Link to={PATHS.CONTACT}>Member support</Link>
-        </div>
-      </aside>
+      <Modal
+        isOpen={Boolean(activeNotice)}
+        onClose={() => setActiveNotice(null)}
+        title={activeNotice?.title || "Official Notice"}
+        maxWidth={620}
+      >
+        {activeNotice && (
+          <div style={{ display: "grid", gap: 12 }}>
+            <div style={{ fontSize: 13, color: "var(--muted)", fontWeight: 600 }}>
+              {activeNotice.dateLabel}
+              {activeNotice.categoryLabel ? ` \u2022 ${activeNotice.categoryLabel}` : ""}
+              {activeNotice.referenceNumber ? ` \u2022 Ref: ${activeNotice.referenceNumber}` : ""}
+            </div>
+            <p style={{ margin: 0, fontWeight: 600, color: "var(--navy2)" }}>
+              {activeNotice.summary}
+            </p>
+            <p style={{ margin: 0, color: "var(--ink)", lineHeight: 1.65 }}>
+              {activeNotice.content}
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

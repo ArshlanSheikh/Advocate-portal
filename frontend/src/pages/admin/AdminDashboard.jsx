@@ -15,7 +15,7 @@ const AdminDashboard = () => {
 
   const stats = data?.stats || {};
   const registrations = data?.latestRegistrations || [];
-  const recentNotices = data?.recentNotices || [];
+  const upcomingEvents = data?.upcomingEvents || [];
 
   return (
     <div>
@@ -28,8 +28,8 @@ const AdminDashboard = () => {
           <Link to={PATHS.ADMIN_APPLICATIONS} className="btn btn-sm btn-primary">
             Review Applications ({stats.pendingApplications ?? 0})
           </Link>
-          <Link to={PATHS.ADMIN_NOTICES} className="btn btn-sm btn-outline">
-            Publish Notice
+          <Link to={PATHS.ADMIN_EVENTS} className="btn btn-sm btn-outline">
+            Schedule Event
           </Link>
         </div>
       </div>
@@ -97,29 +97,25 @@ const AdminDashboard = () => {
         </section>
 
         <section className={styles.panel}>
-          <h2>Recent Notices</h2>
-          {recentNotices.length === 0 ? (
-            <EmptyState title="No notices" message="Published and draft notices appear here." />
+          <h2>Upcoming Events</h2>
+          {upcomingEvents.length === 0 ? (
+            <EmptyState title="No upcoming events" message="Scheduled events will appear here." />
           ) : (
             <div className={styles.tableWrap}>
               <table className={styles.table}>
                 <thead>
                   <tr>
                     <th>Title</th>
-                    <th>Category</th>
-                    <th>Status</th>
+                    <th>Venue</th>
+                    <th>Date</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {recentNotices.map((n) => (
-                    <tr key={n._id}>
-                      <td><strong>{n.title}</strong></td>
-                      <td>{n.category}</td>
-                      <td>
-                        <span className={`status-pill status-pill--${getStatusVariant(n.status)}`}>
-                          {n.status}
-                        </span>
-                      </td>
+                  {upcomingEvents.map((ev) => (
+                    <tr key={ev._id}>
+                      <td><strong>{ev.title}</strong></td>
+                      <td>{ev.venue}</td>
+                      <td>{formatDate(ev.eventDate)}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -1,5 +1,3 @@
-import Notice from "../notices/notice.model.js";
-import Resource from "../resources/resource.model.js";
 import CommitteeMember from "../committee/committee.model.js";
 import MemberProfile from "../members/member.model.js";
 import GalleryItem from "../gallery/gallery.model.js";
@@ -11,8 +9,6 @@ const getHomepageAggregate = async (_req, res, next) => {
   try {
     const [
       settingsDoc,
-      latestNotices,
-      resources,
       committeeAll,
       featuredProfiles,
       gallery,
@@ -20,8 +16,6 @@ const getHomepageAggregate = async (_req, res, next) => {
       registeredMembersCount,
     ] = await Promise.all([
       SiteSetting.findOne({ key: "default" }).lean(),
-      Notice.find({ status: "published" }).sort({ isPriority: -1, publishedAt: -1 }).limit(8).lean(),
-      Resource.find({ isVisible: true }).sort({ displayOrder: 1 }).limit(10).lean(),
       CommitteeMember.find({ isActive: true, isCurrentTenure: true }).sort({ displayOrder: 1 }).lean(),
       MemberProfile.find({ "publicVisibility.showInDirectory": true, verificationStatus: "verified" })
         .sort({ fullName: 1 })
@@ -41,11 +35,9 @@ const getHomepageAggregate = async (_req, res, next) => {
       email: "info@districtbarassociation.org",
       officeHours: "Monday – Saturday, 10:00 AM – 5:00 PM",
       establishedYear: 1986,
-      heroSlides: [],
       marqueeEnabled: true,
     };
 
-    const marqueeNotices = latestNotices.filter((n) => n.isPriority).slice(0, 5);
     const president = committeeAll.find((c) => c.designation === "President") || null;
     const officeBearers = committeeAll.filter((c) =>
       ["Vice President", "Secretary", "Joint Secretary", "Treasurer"].includes(c.designation)
@@ -57,10 +49,6 @@ const getHomepageAggregate = async (_req, res, next) => {
       message: "Public homepage payload retrieved",
       data: {
         settings,
-        heroSlides: settings.heroSlides || [],
-        marqueeNotices: marqueeNotices.length ? marqueeNotices : latestNotices.slice(0, 4),
-        latestNotices,
-        resources,
         committee: { president, officeBearers, executiveMembers },
         featuredMembers: featuredProfiles,
         gallery,

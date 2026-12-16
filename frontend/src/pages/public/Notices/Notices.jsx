@@ -1,30 +1,29 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { PATHS } from "../../../constants/paths.js";
-import { useDebounce } from "../../../hooks/useDebounce.js";
-import { useFetch } from "../../../hooks/useFetch.js";
-import { publicService } from "../../../services/publicService.js";
-import Loader from "../../../components/common/Loader/Loader.jsx";
+import { useSearchParams } from "react-router-dom";
+import { STATIC_NOTICES } from "../../../data/staticNotices.js";
 import EmptyState from "../../../components/common/EmptyState/EmptyState.jsx";
-import Pagination from "../../../components/common/Pagination/Pagination.jsx";
-import { formatDate, resolveMediaUrl } from "../../../utils/formatters.js";
+import Modal from "../../../components/common/Modal/Modal.jsx";
+import noticeStyles from "../../../components/public/VerticalNotices/VerticalNotices.module.css";
 import styles from "../PublicPages.module.css";
 
 const NOTICE_CATEGORIES = ["", "general", "election", "holiday", "seminar", "circular", "welfare"];
 
 const Notices = () => {
+  const [searchParams] = useSearchParams();
+  const initialCategory = searchParams.get("category") || "";
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
-  const [page, setPage] = useState(1);
-  const debouncedSearch = useDebounce(search, 350);
-
-  const { data, loading, error } = useFetch(
-    (signal) => publicService.getNotices({ search: debouncedSearch, category, page, limit: 10 }, signal),
-    [debouncedSearch, category, page]
+  const [category, setCategory] = useState(
+    NOTICE_CATEGORIES.includes(initialCategory) ? initialCategory : ""
   );
+  const [activeNotice, setActiveNotice] = useState(null);
 
-  const items = data?.items || [];
-  const meta = data?.pagination || { page: 1, totalPages: 1 };
+  const filtered = STATIC_NOTICES.filter((n) => {
+    const matchesCat = !category || n.category === category;
+    const q = search.trim().toLowerCase();
+    const matchesSearch =
+      !q || n.title.toLowerCase().includes(q) || n.summary.toLowerCase().includes(q);
+    return matchesCat && matchesSearch;
+  });
 
   return (
     <div>
@@ -32,7 +31,7 @@ const Notices = () => {
         <div className="wrap">
           <span className="kicker">Official Gazette &amp; Registry</span>
           <h1>Notices &amp; Circulars</h1>
-          <p>Published Bar circulars, election notifications, court recess rosters, and member advisories.</p>
+          <p>Bar circulars, General Body schedules, election rolls, and court holiday rosters.</p>
         </div>
       </section>
 
@@ -40,15 +39,14 @@ const Notices = () => {
         <div className="wrap">
           <div className={styles.controlsRow}>
             <div className={styles.filterGroup} style={{ flex: "1 1 280px", maxWidth: 420 }}>
+              <label htmlFor="notice-search" className="sr-only">Search notices</label>
               <input
+                id="notice-search"
                 className="field"
                 type="search"
-                placeholder="Search notices by title or keyword..."
+                placeholder="Search notices..."
                 value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
+                onChange={(e) => setSearch(e.target.value)}
               />
             </div>
 
@@ -58,10 +56,7 @@ const Notices = () => {
                   key={cat || "all"}
                   type="button"
                   className={`btn btn-sm ${category === cat ? "btn-primary" : "btn-outline"}`}
-                  onClick={() => {
-                    setCategory(cat);
-                    setPage(1);
-                  }}
+                  onClick={() => setCategory(cat)}
                 >
                   {cat ? cat.charAt(0).toUpperCase() + cat.slice(1) : "All"}
                 </button>
@@ -69,44 +64,66 @@ const Notices = () => {
             </div>
           </div>
 
-          {loading ? (
-            <Loader label="Loading official notices..." />
-          ) : error ? (
-            <EmptyState title="Unable to load notices" message={error} />
-          ) : items.length === 0 ? (
+          {filtered.length === 0 ? (
             <EmptyState title="No notices matched" message="Try clearing the search query or selecting All." />
           ) : (
-            <div className={styles.gridTwo}>
-              {items.map((notice) => (
-                <article key={notice._id} className={styles.noticeCard}>
-                  <img
-                    src={resolveMediaUrl(notice.thumbnailUrl, "/images/notice-doc-thumb.svg")}
-                    alt={notice.title}
-                    loading="lazy"
-                  />
-                  <div>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                      <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--muted)" }}>
-                        {formatDate(notice.publishedAt)}
-                      </span>
-                      <span className={`status-pill ${notice.isPriority ? "status-pill--danger" : "status-pill--neutral"}`}>
-                        {notice.isPriority ? "Priority" : notice.category}
-                      </span>
+            <div className={noticeStyles.listCard}>
+              {filtered.map((n) => (
+                <article
+                  key={n.id}
+                  className={`${noticeStyles.card} ${n.isPriority ? noticeStyles.priority : ""}`}
+                >
+                  <div className={noticeStyles.datebox} aria-hidden="true">
+                    <b>{n.desktopDay}</b>
+                    <small>{n.desktopMonth}</small>
+                  </div>
+                  <div className={noticeStyles.body}>
+                    <div className={noticeStyles.mobileMeta}>
+                      {n.dateLabel}
+                      {n.categoryLabel ? ` \u2022 ${n.categoryLabel}` : ""}
                     </div>
-                    <h3>{notice.title}</h3>
-                    <p>{notice.summary}</p>
-                    <Link to={`${PATHS.NOTICES}/${notice._id}`} className="btn btn-sm btn-outline">
-                      Read Notice &rarr;
-                    </Link>
+                    <span className={`${noticeStyles.desktopTag} ${n.isPriority ? noticeStyles.tagUrgent : ""}`}>
+                      {n.isPriority ? `Urgent \u2022 ${n.categoryLabel}` : n.categoryLabel}
+                    </span>
+                    <h3>{n.title}</h3>
+                    <p>{n.summary}</p>
+                    <button
+                      type="button"
+                      className={noticeStyles.readBtn}
+                      onClick={() => setActiveNotice(n)}
+                    >
+                      Read More &rarr;
+                    </button>
                   </div>
                 </article>
               ))}
             </div>
           )}
-
-          <Pagination page={meta.page} totalPages={meta.totalPages} onPageChange={setPage} />
         </div>
       </section>
+
+      <Modal
+        isOpen={Boolean(activeNotice)}
+        onClose={() => setActiveNotice(null)}
+        title={activeNotice?.title || "Official Notice"}
+        maxWidth={620}
+      >
+        {activeNotice && (
+          <div style={{ display: "grid", gap: 12 }}>
+            <div style={{ fontSize: 13, color: "var(--muted)", fontWeight: 600 }}>
+              {activeNotice.dateLabel}
+              {activeNotice.categoryLabel ? ` \u2022 ${activeNotice.categoryLabel}` : ""}
+              {activeNotice.referenceNumber ? ` \u2022 Ref: ${activeNotice.referenceNumber}` : ""}
+            </div>
+            <p style={{ margin: 0, fontWeight: 600, color: "var(--navy2)" }}>
+              {activeNotice.summary}
+            </p>
+            <p style={{ margin: 0, color: "var(--ink)", lineHeight: 1.65 }}>
+              {activeNotice.content}
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

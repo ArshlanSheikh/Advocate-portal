@@ -66,7 +66,7 @@ button {
 }
 
 .wrap {
-  width: min(1180px, calc(100% - 32px));
+  width: min(1200px, calc(100% - 32px));
   margin: auto;
 }
 
@@ -82,15 +82,15 @@ button {
 /* Reusable Buttons */
 .btn {
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 8px;
   min-height: 44px;
   padding: 10px 18px;
-  font-weight: 700;
-  font-size: 13px;
+  font-weight: 600;
+  font-size: 13.5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 8px;
   transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
 }
 
@@ -191,7 +191,7 @@ button {
   padding: 10px 13px;
   background: #fff;
   color: var(--ink);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .field:focus {
@@ -202,13 +202,12 @@ button {
 .card {
   background: #fff;
   border: 1px solid var(--line);
-  border-radius: 11px;
-  padding: 20px;
-  box-shadow: var(--shadow);
+  border-radius: 12px;
+  padding: 16px;
 }
 
 .section {
-  padding: 64px 0;
+  padding: 40px 0;
 }
 
 .section.alt {
@@ -217,20 +216,17 @@ button {
 
 .kicker {
   color: var(--gold);
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 1.7px;
-  font-size: 10.5px;
+  letter-spacing: 1.5px;
+  font-size: 11px;
 }
 
-@media (max-width: 640px) {
-  body {
-    font-size: 14px;
-  }
-  .wrap {
-    width: min(100% - 24px, 540px);
-  }
+@media (min-width: 768px) {
   .section {
-    padding: 44px 0;
+    padding: 56px 0;
+  }
+  .card {
+    padding: 20px;
   }
 }

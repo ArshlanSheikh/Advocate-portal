@@ -1,16 +1,16 @@
 .authPage {
-  min-height: calc(100vh - 140px);
+  min-height: calc(100dvh - 140px);
   display: grid;
   place-items: center;
-  padding: 40px 16px;
+  padding: 32px 16px;
   background: var(--cream);
 }
 
 .adminAuthPage {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 40px 16px;
+  padding: 32px 16px;
   background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 100%);
 }
 
@@ -38,6 +38,18 @@
 .form {
   display: grid;
   gap: 13px;
+}
+
+.twoColRow {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 520px) {
+  .twoColRow {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .fieldGroup {

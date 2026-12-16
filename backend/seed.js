@@ -4,8 +4,6 @@ import connectDB from "./config/db.js";
 import User from "./modules/users/user.model.js";
 import MemberProfile from "./modules/members/member.model.js";
 import { MembershipCategory, Membership } from "./modules/memberships/membership.model.js";
-import Notice from "./modules/notices/notice.model.js";
-import Resource from "./modules/resources/resource.model.js";
 import CommitteeMember from "./modules/committee/committee.model.js";
 import GalleryItem from "./modules/gallery/gallery.model.js";
 import Event from "./modules/events/event.model.js";
@@ -14,44 +12,7 @@ import { SiteSetting } from "./modules/admin/admin.model.js";
 export const seedDatabase = async () => {
   const existingSettings = await SiteSetting.findOne({ key: "default" });
   if (!existingSettings) {
-    await SiteSetting.create({
-      key: "default",
-      heroSlides: [
-        {
-          eyebrow: "Welcome to our association",
-          title: "Upholding the dignity of the legal profession.",
-          description:
-            "A connected community of advocates working together to strengthen justice, professional excellence, and member welfare.",
-          imageUrl: "/images/courthouse-exterior.jpg",
-          cta1Label: "Explore Association",
-          cta1Link: "/about",
-          cta2Label: "Membership & Benefits",
-          cta2Link: "/membership",
-        },
-        {
-          eyebrow: "Bar Library & Legal Research",
-          title: "Comprehensive legal archives and modern e-Courts terminals.",
-          description:
-            "Access authoritative law reporters, digital judgment databases, and quiet drafting rooms inside Chamber Block I.",
-          imageUrl: "/images/law-library.jpg",
-          cta1Label: "Official Resources",
-          cta1Link: "/resources",
-          cta2Label: "Latest Circulars",
-          cta2Link: "/notices",
-        },
-        {
-          eyebrow: "Continuing Legal Education",
-          title: "Advancing advocacy through workshops and Bar colloquiums.",
-          description:
-            "Participate in procedural training, digital filing clinics, and citizen legal awareness initiatives across the district.",
-          imageUrl: "/images/legal-seminar.jpg",
-          cta1Label: "Upcoming Events",
-          cta1Link: "/events",
-          cta2Label: "Governing Committee",
-          cta2Link: "/committee",
-        },
-      ],
-    });
+    await SiteSetting.create({ key: "default" });
   }
 
   // Seed Membership Categories
@@ -252,113 +213,6 @@ export const seedDatabase = async () => {
         });
       }
     }
-  }
-
-  // Seed Notices
-  if ((await Notice.countDocuments()) === 0) {
-    const now = Date.now();
-    await Notice.insertMany([
-      {
-        title: "Important General Body Meeting — Chamber Allotment Norms",
-        slug: "gbm-chamber-allotment-2026",
-        referenceNumber: "DBA/GBM/2026/114",
-        category: "general",
-        summary: "Agenda, seniority guidelines, and attendance notice for Main Bar Hall at 04:00 PM.",
-        content:
-          "All Life and Ordinary Members are requested to attend the General Body Meeting on 22 Dec 2026 at 04:00 PM in the Main Bar Hall to review chamber seniority lists and Block II maintenance allocations.",
-        thumbnailUrl: "/images/courthouse-exterior.jpg",
-        isPriority: true,
-        status: "published",
-        publishedAt: new Date(now - 1 * 86400000),
-        createdBy: superAdmin._id,
-      },
-      {
-        title: "Annual Membership Renewal Announcement (FY 2026–27)",
-        slug: "annual-membership-renewal-2026",
-        referenceNumber: "DBA/FIN/2026/112",
-        category: "welfare",
-        summary: "Clear annual dues by 31 Jan 2027 to renew smart Bar ID and library privileges.",
-        content:
-          "The renewal window for FY 2026–27 annual dues is open until 31 January 2027. Prompt renewal keeps Bar Library borrowing, welfare scheme eligibility, and smart ID gate entry active.",
-        thumbnailUrl: "/images/notice-doc-thumb.svg",
-        isPriority: true,
-        status: "published",
-        publishedAt: new Date(now - 2 * 86400000),
-        createdBy: superAdmin._id,
-      },
-      {
-        title: "Bar Association Election Schedule & Provisional Voter List",
-        slug: "bar-election-schedule-2026",
-        referenceNumber: "DBA/ELC/2026/109",
-        category: "election",
-        summary: "Nomination filing dates, scrutiny window, and polling schedule published by Election Committee.",
-        content:
-          "The Election Committee has published the provisional voter roll for Term 2026–2028. Objections may be filed at the Secretariat Desk before 24 Dec 2026.",
-        thumbnailUrl: "/images/bar-ceremony.jpg",
-        isPriority: true,
-        status: "published",
-        publishedAt: new Date(now - 4 * 86400000),
-        createdBy: superAdmin._id,
-      },
-      {
-        title: "Legal Awareness Seminar & Citizen Free Aid Clinic",
-        slug: "legal-awareness-seminar-2027",
-        referenceNumber: "DBA/CLE/2026/105",
-        category: "seminar",
-        summary: "Advocates invited to participate in District Legal Aid outreach on 09 Jan 2027.",
-        content:
-          "Organized jointly with the District Legal Services Authority on 09 Jan 2027. Volunteer advocates are invited to register at the Secretariat.",
-        thumbnailUrl: "/images/legal-aid-camp.jpg",
-        isPriority: false,
-        status: "published",
-        publishedAt: new Date(now - 6 * 86400000),
-        createdBy: superAdmin._id,
-      },
-      {
-        title: "Winter Court Holiday Announcement & Vacation Roster",
-        slug: "winter-court-holiday-2026",
-        referenceNumber: "DBA/CRT/2026/101",
-        category: "holiday",
-        summary: "Official court closure dates and urgent criminal/stay mentioning bench timings.",
-        content:
-          "Regular courts will observe winter recess from 24 Dec 2026 to 02 Jan 2027. Urgent bail and injunction mentioning desks operate from 10:00 AM to 01:00 PM.",
-        thumbnailUrl: "/images/digital-courts.jpg",
-        isPriority: false,
-        status: "published",
-        publishedAt: new Date(now - 8 * 86400000),
-        createdBy: superAdmin._id,
-      },
-      {
-        title: "Important Circular for Advocates: e-Filing 3.0 & Library Hours",
-        slug: "efiling-library-circular-2026",
-        referenceNumber: "DBA/CIR/2026/098",
-        category: "circular",
-        summary: "Mandatory PDF/A guidelines and extended reading hall hours until 08:30 PM.",
-        content:
-          "Advocates are advised to use PDF/A compliant filings for e-Courts 3.0. Central Bar Law Library hours have been extended to 08:30 PM on working days.",
-        thumbnailUrl: "/images/law-library.jpg",
-        isPriority: false,
-        status: "published",
-        publishedAt: new Date(now - 10 * 86400000),
-        createdBy: superAdmin._id,
-      },
-    ]);
-  }
-
-  // Seed 10 Official Resources
-  if ((await Resource.countDocuments()) === 0) {
-    await Resource.insertMany([
-      { title: "Supreme Court", description: "Apex Court judgments, cause lists & official orders.", url: "https://www.sci.gov.in/", category: "court", iconKey: "scales", displayOrder: 1 },
-      { title: "High Court", description: "Bench rosters, writ status & registry circulars.", url: "https://hcservices.ecourts.gov.in/", category: "court", iconKey: "courthouse", displayOrder: 2 },
-      { title: "District Court", description: "District court complexes, judges & local notices.", url: "https://districts.ecourts.gov.in/", category: "court", iconKey: "building", displayOrder: 3 },
-      { title: "e-Courts Services", description: "e-Filing 3.0, e-Pay court fee & VC links.", url: "https://services.ecourts.gov.in/", category: "ecourts", iconKey: "monitor", displayOrder: 4 },
-      { title: "Case Status", description: "CNR lookup, scrutiny status & next hearing date.", url: "https://services.ecourts.gov.in/ecourtindia_v6/", category: "ecourts", iconKey: "search", displayOrder: 5 },
-      { title: "Cause Lists", description: "Daily & supplementary courtroom cause lists.", url: "https://services.ecourts.gov.in/", category: "ecourts", iconKey: "list", displayOrder: 6 },
-      { title: "Bar Council of India", description: "Advocate rules, AIBE circulars & COP norms.", url: "https://www.barcouncilofindia.org/", category: "regulatory", iconKey: "shield", displayOrder: 7 },
-      { title: "Legal Services Authority", description: "NALSA, Lok Adalat & legal aid panels.", url: "https://nalsa.gov.in/", category: "regulatory", iconKey: "users", displayOrder: 8 },
-      { title: "Legal Databases", description: "India Code Acts, journals & library archives.", url: "https://www.indiacode.nic.in/", category: "database", iconKey: "book", displayOrder: 9 },
-      { title: "Important Downloads", description: "Membership forms, ID & welfare PDFs.", url: "/notices", category: "download", iconKey: "download", isExternal: false, displayOrder: 10 },
-    ]);
   }
 
   // Seed Governing Committee

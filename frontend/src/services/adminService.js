@@ -22,20 +22,6 @@ export const adminService = {
   getPendingDocuments: (params, signal) => apiRequest("/documents/admin/pending", { params, signal }),
   verifyDocument: (id, body) => apiRequest(`/documents/${id}/verify`, { method: "PATCH", body }),
 
-  getAllNotices: (params, signal) => apiRequest("/notices/admin/all", { params, signal }),
-  createNotice: (body, isFormData = false) =>
-    apiRequest("/notices", { method: "POST", body, isFormData }),
-  updateNotice: (id, body, isFormData = false) =>
-    apiRequest(`/notices/${id}`, { method: "PUT", body, isFormData }),
-  updateNoticeStatus: (id, status) =>
-    apiRequest(`/notices/${id}/status`, { method: "PATCH", body: { status } }),
-  deleteNotice: (id) => apiRequest(`/notices/${id}`, { method: "DELETE" }),
-
-  getAllResources: (signal) => apiRequest("/resources/admin/all", { signal }),
-  createResource: (body) => apiRequest("/resources", { method: "POST", body }),
-  updateResource: (id, body) => apiRequest(`/resources/${id}`, { method: "PUT", body }),
-  deleteResource: (id) => apiRequest(`/resources/${id}`, { method: "DELETE" }),
-
   getAllCommittee: (signal) => apiRequest("/committee/admin/all", { signal }),
   createCommitteeMember: (body, isFormData = false) =>
     apiRequest("/committee", { method: "POST", body, isFormData }),

@@ -13,7 +13,6 @@ process.env.RAZORPAY_KEY_SECRET = "test_rzp_secret_12345";
 import app from "../app.js";
 import connectDB from "../config/db.js";
 import { seedDatabase } from "../seed.js";
-import Notice from "../modules/notices/notice.model.js";
 import { MembershipCategory } from "../modules/memberships/membership.model.js";
 
 let mongoServer;
@@ -51,8 +50,6 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     const res = await request(app).get("/api/v1/public/homepage");
     assert.equal(res.status, 200);
     assert.equal(res.body.success, true);
-    assert.equal(res.body.data.resources.length, 10);
-    assert.ok(res.body.data.latestNotices.length >= 6);
     assert.ok(res.body.data.committee.president);
     assert.equal(res.body.data.gallery.length, 7);
   });
@@ -90,11 +87,17 @@ describe("Bar Association Management System API & RBAC Suite", () => {
       .set("Authorization", `Bearer ${memberToken}`);
     assert.equal(memberTry.status, 403);
 
-    const noticeCreateTry = await request(app)
-      .post("/api/v1/notices")
+    const eventCreateTry = await request(app)
+      .post("/api/v1/events")
       .set("Authorization", `Bearer ${memberToken}`)
-      .send({ title: "Fake", summary: "Fake", content: "Fake" });
-    assert.equal(noticeCreateTry.status, 403);
+      .send({ title: "Fake Event", eventDate: "2027-02-01", description: "Fake" });
+    assert.equal(eventCreateTry.status, 403);
+
+    const removedNoticesRes = await request(app).get("/api/v1/notices");
+    assert.equal(removedNoticesRes.status, 404);
+
+    const removedResourcesRes = await request(app).get("/api/v1/resources");
+    assert.equal(removedResourcesRes.status, 404);
   });
 
   it("POST /api/v1/auth/admin/login rejects member accounts and accepts seeded super_admin", async () => {
@@ -200,22 +203,5 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     assert.equal(approveRes.status, 200);
     assert.equal(approveRes.body.data.membership.status, "active");
     assert.ok(approveRes.body.data.membership.membershipIdCode.startsWith("DBA-"));
-  });
-
-  it("Draft notices are hidden from public APIs", async () => {
-    const draftRes = await request(app)
-      .post("/api/v1/notices")
-      .set("Authorization", `Bearer ${adminToken}`)
-      .send({
-        title: "Internal Draft Notice",
-        summary: "Draft summary",
-        content: "Draft body",
-        status: "draft",
-      });
-    assert.equal(draftRes.status, 201);
-    const draftId = draftRes.body.data.notice._id;
-
-    const pubSingle = await request(app).get(`/api/v1/notices/${draftId}`);
-    assert.equal(pubSingle.status, 404);
   });
 });

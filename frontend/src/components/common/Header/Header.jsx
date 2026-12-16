@@ -1,22 +1,79 @@
-import { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../hooks/useAuth.js";
 import { PATHS } from "../../../constants/paths.js";
 import { ADMIN_ROLES } from "../../../constants/roles.js";
 import styles from "./Header.module.css";
 
+const BAR_DROPDOWN_LINKS = [
+  { to: PATHS.DIRECTORY, label: "Advocates" },
+  { to: PATHS.CLERKS, label: "Clerks" },
+  { to: PATHS.INTERNS, label: "Interns" },
+  { to: PATHS.COMMITTEE, label: "Governing Committee" },
+];
+
 const Header = ({ settings }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const { isAuthenticated, user } = useAuth();
+  const [barMenuOpen, setBarMenuOpen] = useState(false);
+  const [mobileBarExpanded, setMobileBarExpanded] = useState(true);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+  const { isAuthenticated, user, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const barDropdownRef = useRef(null);
+  const userMenuRef = useRef(null);
 
   const associationName = settings?.associationName || "District Bar Association";
   const motto = settings?.motto || "Justice · Service · Dignity";
   const phone = settings?.phone || "+91-755-248-9100";
 
-  const dashboardPath =
-    user && ADMIN_ROLES.includes(user.role) ? PATHS.ADMIN_DASHBOARD : PATHS.MEMBER_DASHBOARD;
+  const isAdmin = Boolean(user && ADMIN_ROLES.includes(user.role));
+  const dashboardPath = isAdmin ? PATHS.ADMIN_DASHBOARD : PATHS.MEMBER_DASHBOARD;
+
+  const isBarSubRouteActive = BAR_DROPDOWN_LINKS.some((item) =>
+    location.pathname.startsWith(item.to)
+  );
+
+  useEffect(() => {
+    setBarMenuOpen(false);
+    setUserMenuOpen(false);
+    setDrawerOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const onDocMouseDown = (e) => {
+      if (barDropdownRef.current && !barDropdownRef.current.contains(e.target)) {
+        setBarMenuOpen(false);
+      }
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setBarMenuOpen(false);
+        setUserMenuOpen(false);
+        setDrawerOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
 
   const navClass = ({ isActive }) => `${styles.navLink} ${isActive ? styles.navLinkActive : ""}`;
+
+  const handleLogout = async () => {
+    setUserMenuOpen(false);
+    setDrawerOpen(false);
+    await logout();
+    navigate(PATHS.HOME);
+  };
 
   return (
     <>
@@ -43,15 +100,19 @@ const Header = ({ settings }) => {
             </svg>
           </button>
 
+          {/* Left side links distributed toward centered branding */}
           <nav className={styles.navLeft} aria-label="Primary Navigation Left">
             <NavLink to={PATHS.HOME} end className={navClass}>Home</NavLink>
             <NavLink to={PATHS.ABOUT} className={navClass}>About</NavLink>
+            <NavLink to={PATHS.NEWS} className={navClass}>News</NavLink>
+            <NavLink to={PATHS.NOTICES} className={navClass}>Notices</NavLink>
             <NavLink to={PATHS.DIRECTORY} className={navClass}>Members</NavLink>
           </nav>
 
+          {/* Preserved Centered Logo + Association Heading */}
           <Link to={PATHS.HOME} className={styles.brandCentered} aria-label={`${associationName} Home`}>
             <span className={styles.brandCrest} aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 3v18M5 7h14M7 21h10M5 7l-2.5 6h5L5 7zM19 7l-2.5 6h5L19 7z" />
               </svg>
             </span>
@@ -59,56 +120,137 @@ const Header = ({ settings }) => {
             <small>{motto}</small>
           </Link>
 
+          {/* Right side links + single user authentication icon */}
           <div className={styles.navRightZone}>
             <nav className={styles.navRight} aria-label="Primary Navigation Right">
+              <div className={styles.dropdownWrap} ref={barDropdownRef}>
+                <button
+                  type="button"
+                  className={`${styles.navLink} ${isBarSubRouteActive ? styles.navLinkActive : ""}`}
+                  aria-haspopup="menu"
+                  aria-expanded={barMenuOpen}
+                  onClick={() => {
+                    setBarMenuOpen((o) => !o);
+                    setUserMenuOpen(false);
+                  }}
+                >
+                  <span>Bar Association</span>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={`${styles.chevron} ${barMenuOpen ? styles.chevronOpen : ""}`}
+                    aria-hidden="true"
+                  >
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+
+                {barMenuOpen && (
+                  <div className={styles.dropdownMenu} role="menu" aria-label="Bar Association sections">
+                    {BAR_DROPDOWN_LINKS.map((item) => (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        role="menuitem"
+                        className={({ isActive }) =>
+                          `${styles.dropdownItem} ${isActive ? styles.dropdownItemActive : ""}`
+                        }
+                        onClick={() => setBarMenuOpen(false)}
+                      >
+                        <span>{item.label}</span>
+                        <span aria-hidden="true">&rarr;</span>
+                      </NavLink>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <NavLink to={PATHS.COMMITTEE} className={navClass}>Committee</NavLink>
               <NavLink to={PATHS.GALLERY} className={navClass}>Gallery</NavLink>
               <NavLink to={PATHS.CONTACT} className={navClass}>Contact</NavLink>
             </nav>
 
-            <div className={styles.headerIcons}>
-              {isAuthenticated ? (
-                <Link
-                  to={dashboardPath}
-                  className={styles.iconAction}
-                  data-tooltip={`Dashboard (${user.fullName.split(" ")[0]})`}
-                  aria-label="Open Dashboard"
+            <div className={styles.headerIcons} ref={userMenuRef}>
+              <button
+                type="button"
+                className={`${styles.userAction} ${userMenuOpen ? styles.userActionOpen : ""}`}
+                aria-label={isAuthenticated ? "Account Menu" : "Member Login & Registration"}
+                aria-haspopup="menu"
+                aria-expanded={userMenuOpen}
+                onClick={() => {
+                  setUserMenuOpen((o) => !o);
+                  setBarMenuOpen(false);
+                }}
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
                 >
-                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="3" width="7" height="7" />
-                    <rect x="14" y="3" width="7" height="7" />
-                    <rect x="14" y="14" width="7" height="7" />
-                    <rect x="3" y="14" width="7" height="7" />
-                  </svg>
-                </Link>
-              ) : (
-                <>
-                  <Link
-                    to={PATHS.LOGIN}
-                    className={styles.iconAction}
-                    data-tooltip="Member Login"
-                    aria-label="Member Login"
-                  >
-                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-                      <polyline points="10 17 15 12 10 7" />
-                      <line x1="15" y1="12" x2="3" y2="12" />
-                    </svg>
-                  </Link>
-                  <Link
-                    to={PATHS.SIGNUP}
-                    className={styles.iconAction}
-                    data-tooltip="Membership Registration"
-                    aria-label="Membership Registration"
-                  >
-                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                      <circle cx="8.5" cy="7" r="4" />
-                      <line x1="20" y1="8" x2="20" y2="14" />
-                      <line x1="23" y1="11" x2="17" y2="11" />
-                    </svg>
-                  </Link>
-                </>
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                {isAuthenticated && <span className={styles.authDot} aria-hidden="true" />}
+              </button>
+
+              {userMenuOpen && (
+                <div className={styles.userMenu} role="menu" aria-label="Authentication Options">
+                  {isAuthenticated ? (
+                    <>
+                      <div className={styles.userMenuHead}>
+                        <strong>{user?.fullName || "Signed In Member"}</strong>
+                        <span>{String(user?.role || "member").replace(/_/g, " ")}</span>
+                      </div>
+                      <Link to={dashboardPath} className={styles.userMenuLink} role="menuitem">
+                        <span>Open Dashboard</span>
+                        <span aria-hidden="true">&rarr;</span>
+                      </Link>
+                      {!isAdmin && (
+                        <Link to={PATHS.MEMBER_PROFILE} className={styles.userMenuLink} role="menuitem">
+                          <span>My Profile</span>
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        className={`${styles.userMenuLink} ${styles.userMenuDanger}`}
+                        role="menuitem"
+                        onClick={handleLogout}
+                      >
+                        <span>Sign Out</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className={styles.userMenuHead}>
+                        <strong>Member Account</strong>
+                        <span>Sign in or register as advocate</span>
+                      </div>
+                      <Link to={PATHS.LOGIN} className={styles.userMenuLink} role="menuitem">
+                        <span>Member Login</span>
+                        <span aria-hidden="true">&rarr;</span>
+                      </Link>
+                      <Link to={PATHS.SIGNUP} className={styles.userMenuLink} role="menuitem">
+                        <span>Membership Registration</span>
+                        <span aria-hidden="true">+</span>
+                      </Link>
+                      <Link to={PATHS.ADMIN_LOGIN} className={styles.userMenuLink} role="menuitem">
+                        <span>Admin Portal</span>
+                      </Link>
+                    </>
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -130,25 +272,83 @@ const Header = ({ settings }) => {
                 &times;
               </button>
             </div>
-            <ul className={styles.drawerNav} onClick={() => setDrawerOpen(false)}>
-              <li><Link to={PATHS.HOME}>Home <span>&rarr;</span></Link></li>
-              <li><Link to={PATHS.NOTICES}>Notices &amp; Circulars <span>&rarr;</span></Link></li>
-              <li><Link to={PATHS.RESOURCES}>Official Resources <span>&rarr;</span></Link></li>
-              <li><Link to={PATHS.ABOUT}>About Association <span>&rarr;</span></Link></li>
-              <li><Link to={PATHS.COMMITTEE}>Governing Committee <span>&rarr;</span></Link></li>
-              <li><Link to={PATHS.DIRECTORY}>Advocate Directory <span>&rarr;</span></Link></li>
-              <li><Link to={PATHS.MEMBERSHIP_INFO}>Membership &amp; Fees <span>&rarr;</span></Link></li>
-              <li><Link to={PATHS.GALLERY}>Photo Gallery <span>&rarr;</span></Link></li>
-              <li><Link to={PATHS.EVENTS}>Events &amp; Activities <span>&rarr;</span></Link></li>
-              <li><Link to={PATHS.CONTACT}>Contact <span>&rarr;</span></Link></li>
+            <ul className={styles.drawerNav}>
+              <li>
+                <Link to={PATHS.HOME} className={styles.drawerNavLink} onClick={() => setDrawerOpen(false)}>
+                  Home <span>&rarr;</span>
+                </Link>
+              </li>
+              <li>
+                <Link to={PATHS.ABOUT} className={styles.drawerNavLink} onClick={() => setDrawerOpen(false)}>
+                  About Association <span>&rarr;</span>
+                </Link>
+              </li>
+              <li>
+                <Link to={PATHS.NEWS} className={styles.drawerNavLink} onClick={() => setDrawerOpen(false)}>
+                  News <span>&rarr;</span>
+                </Link>
+              </li>
+              <li>
+                <Link to={PATHS.NOTICES} className={styles.drawerNavLink} onClick={() => setDrawerOpen(false)}>
+                  Notices &amp; Circulars <span>&rarr;</span>
+                </Link>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className={styles.drawerAccordionBtn}
+                  aria-expanded={mobileBarExpanded}
+                  onClick={() => setMobileBarExpanded((v) => !v)}
+                >
+                  <span>Bar Association</span>
+                  <span>{mobileBarExpanded ? "−" : "+"}</span>
+                </button>
+                {mobileBarExpanded && (
+                  <ul className={styles.drawerSubList} onClick={() => setDrawerOpen(false)}>
+                    {BAR_DROPDOWN_LINKS.map((item) => (
+                      <li key={item.to}>
+                        <Link to={item.to}>{item.label}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+              <li>
+                <Link to={PATHS.RESOURCES} className={styles.drawerNavLink} onClick={() => setDrawerOpen(false)}>
+                  Official Resources <span>&rarr;</span>
+                </Link>
+              </li>
+              <li>
+                <Link to={PATHS.MEMBERSHIP_INFO} className={styles.drawerNavLink} onClick={() => setDrawerOpen(false)}>
+                  Membership &amp; Fees <span>&rarr;</span>
+                </Link>
+              </li>
+              <li>
+                <Link to={PATHS.GALLERY} className={styles.drawerNavLink} onClick={() => setDrawerOpen(false)}>
+                  Photo Gallery <span>&rarr;</span>
+                </Link>
+              </li>
+              <li>
+                <Link to={PATHS.EVENTS} className={styles.drawerNavLink} onClick={() => setDrawerOpen(false)}>
+                  Events &amp; Activities <span>&rarr;</span>
+                </Link>
+              </li>
+              <li>
+                <Link to={PATHS.CONTACT} className={styles.drawerNavLink} onClick={() => setDrawerOpen(false)}>
+                  Contact <span>&rarr;</span>
+                </Link>
+              </li>
             </ul>
             <div className={styles.drawerFoot} onClick={() => setDrawerOpen(false)}>
               {isAuthenticated ? (
-                <Link to={dashboardPath} className="btn btn-primary">Go to Dashboard</Link>
+                <>
+                  <Link to={dashboardPath} className="btn btn-primary">Open Dashboard</Link>
+                  <button type="button" className="btn btn-outline" onClick={handleLogout}>Sign Out</button>
+                </>
               ) : (
                 <>
-                  <Link to={PATHS.SIGNUP} className="btn btn-primary">Membership Registration</Link>
-                  <Link to={PATHS.LOGIN} className="btn btn-outline">Member Login</Link>
+                  <Link to={PATHS.LOGIN} className="btn btn-primary">Member Login</Link>
+                  <Link to={PATHS.SIGNUP} className="btn btn-outline">Membership Registration</Link>
                 </>
               )}
             </div>

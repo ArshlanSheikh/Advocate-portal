@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { PATHS } from "../../../constants/paths.js";
 import { FALLBACK_HOMEPAGE } from "../../../data/fallbackData.js";
+import { OFFICIAL_RESOURCES } from "../../../data/officialResources.js";
+import { STATIC_NOTICES } from "../../../data/staticNotices.js";
 import { useFetch } from "../../../hooks/useFetch.js";
 import { publicService } from "../../../services/publicService.js";
 import HeroSlider from "../../../components/public/HeroSlider/HeroSlider.jsx";
@@ -14,20 +16,13 @@ import GalleryCollage from "../../../components/public/GalleryCollage/GalleryCol
 import styles from "./Home.module.css";
 
 const Home = () => {
+  const navigate = useNavigate();
   const { data } = useFetch((signal) => publicService.getHomepage(signal), [], {
     initialData: null,
   });
 
   const payload = data || FALLBACK_HOMEPAGE;
   const settings = payload.settings || FALLBACK_HOMEPAGE.settings;
-  const heroSlides =
-    payload.heroSlides?.length > 0 ? payload.heroSlides : FALLBACK_HOMEPAGE.heroSlides;
-  const latestNotices =
-    payload.latestNotices?.length > 0 ? payload.latestNotices : FALLBACK_HOMEPAGE.latestNotices;
-  const marqueeItems =
-    payload.marqueeNotices?.length > 0 ? payload.marqueeNotices : latestNotices.slice(0, 4);
-  const resources =
-    payload.resources?.length > 0 ? payload.resources : FALLBACK_HOMEPAGE.resources;
   const committee = payload.committee?.president
     ? payload.committee
     : FALLBACK_HOMEPAGE.committee;
@@ -73,9 +68,14 @@ const Home = () => {
 
   return (
     <div>
-      <HeroSlider slides={heroSlides} />
+      <HeroSlider />
 
-      {settings.marqueeEnabled !== false && <AnnouncementMarquee items={marqueeItems} />}
+      {settings.marqueeEnabled !== false && (
+        <AnnouncementMarquee
+          notices={STATIC_NOTICES.slice(0, 4)}
+          onSelectNotice={() => navigate(PATHS.NOTICES)}
+        />
+      )}
 
       <section className={`section ${styles.noticeHighlight}`} id="notices">
         <div className="wrap">
@@ -83,16 +83,12 @@ const Home = () => {
             <div>
               <span className="kicker">Official Registry &amp; Circulars</span>
               <h2>Latest Notices &amp; Announcements</h2>
-              <p>
-                Official circulars, General Body schedules, election rolls, and court holiday rosters
-                published by the Association Secretariat.
-              </p>
             </div>
             <Link to={PATHS.NOTICES} className="btn btn-outline btn-sm">
               View All Notices &rarr;
             </Link>
           </div>
-          <VerticalNotices notices={latestNotices} />
+          <VerticalNotices notices={STATIC_NOTICES} />
 
           <div className={styles.statsRibbon}>
             <div>
@@ -119,11 +115,16 @@ const Home = () => {
               <h2>Official Member Resources</h2>
               <p>Direct gateways to courts, cause lists, e-Filing, Bar Council rules, and statutory libraries.</p>
             </div>
-            <Link to={PATHS.RESOURCES} className="btn btn-outline btn-sm">
+            <Link to={PATHS.RESOURCES} className={`btn btn-outline btn-sm ${styles.desktopExplore}`}>
               Explore Directory &rarr;
             </Link>
           </div>
-          <ResourceGrid resources={resources} />
+          <ResourceGrid resources={OFFICIAL_RESOURCES} />
+          <div className={styles.mobileExplore}>
+            <Link to={PATHS.RESOURCES} className="btn btn-outline">
+              Explore Directory &rarr;
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -308,44 +309,70 @@ const Home = () => {
                     {feedback.text}
                   </div>
                 )}
-                <input
-                  className="field"
-                  required
-                  placeholder="Your Full Name"
-                  value={contactForm.name}
-                  onChange={(e) => setContactForm((p) => ({ ...p, name: e.target.value }))}
-                />
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <div>
+                  <label htmlFor="home-contact-name" className={styles.fieldLabel}>Full Name *</label>
                   <input
+                    id="home-contact-name"
                     className="field"
-                    type="email"
+                    type="text"
+                    autoComplete="name"
                     required
-                    placeholder="Email Address"
-                    value={contactForm.email}
-                    onChange={(e) => setContactForm((p) => ({ ...p, email: e.target.value }))}
-                  />
-                  <input
-                    className="field"
-                    placeholder="Phone Number"
-                    value={contactForm.mobile}
-                    onChange={(e) => setContactForm((p) => ({ ...p, mobile: e.target.value }))}
+                    placeholder="Enter your full name"
+                    value={contactForm.name}
+                    onChange={(e) => setContactForm((p) => ({ ...p, name: e.target.value }))}
                   />
                 </div>
-                <input
-                  className="field"
-                  required
-                  placeholder="Subject"
-                  value={contactForm.subject}
-                  onChange={(e) => setContactForm((p) => ({ ...p, subject: e.target.value }))}
-                />
-                <textarea
-                  className="field"
-                  rows={4}
-                  required
-                  placeholder="Write your enquiry for the Secretariat..."
-                  value={contactForm.message}
-                  onChange={(e) => setContactForm((p) => ({ ...p, message: e.target.value }))}
-                />
+                <div className={styles.twoColInputs}>
+                  <div>
+                    <label htmlFor="home-contact-email" className={styles.fieldLabel}>Email Address *</label>
+                    <input
+                      id="home-contact-email"
+                      className="field"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      placeholder="name@example.com"
+                      value={contactForm.email}
+                      onChange={(e) => setContactForm((p) => ({ ...p, email: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="home-contact-mobile" className={styles.fieldLabel}>Phone Number</label>
+                    <input
+                      id="home-contact-mobile"
+                      className="field"
+                      type="tel"
+                      autoComplete="tel"
+                      placeholder="+91..."
+                      value={contactForm.mobile}
+                      onChange={(e) => setContactForm((p) => ({ ...p, mobile: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="home-contact-subject" className={styles.fieldLabel}>Subject *</label>
+                  <input
+                    id="home-contact-subject"
+                    className="field"
+                    type="text"
+                    required
+                    placeholder="Enquiry subject"
+                    value={contactForm.subject}
+                    onChange={(e) => setContactForm((p) => ({ ...p, subject: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="home-contact-message" className={styles.fieldLabel}>Message *</label>
+                  <textarea
+                    id="home-contact-message"
+                    className="field"
+                    rows={4}
+                    required
+                    placeholder="Write your enquiry for the Secretariat..."
+                    value={contactForm.message}
+                    onChange={(e) => setContactForm((p) => ({ ...p, message: e.target.value }))}
+                  />
+                </div>
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
                   {submitting ? "Submitting..." : "Submit Enquiry"}
                 </button>

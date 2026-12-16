@@ -1,7 +1,6 @@
 import User from "../users/user.model.js";
 import { Membership, MembershipApplication } from "../memberships/membership.model.js";
 import Payment from "../payments/payment.model.js";
-import Notice from "../notices/notice.model.js";
 import Event from "../events/event.model.js";
 import { AuditLog, SiteSetting } from "./admin.model.js";
 
@@ -15,7 +14,6 @@ const getAdminOverview = async (_req, res, next) => {
       verifiedRevenueAgg,
       pendingPayments,
       latestRegistrations,
-      recentNotices,
       upcomingEvents,
     ] = await Promise.all([
       User.countDocuments({ role: "member" }),
@@ -28,7 +26,6 @@ const getAdminOverview = async (_req, res, next) => {
       ]),
       Payment.countDocuments({ status: { $in: ["created", "pending"] } }),
       User.find({ role: "member" }).sort({ createdAt: -1 }).limit(5).select("fullName email accountStatus createdAt").lean(),
-      Notice.find().sort({ createdAt: -1 }).limit(5).select("title category status publishedAt createdAt").lean(),
       Event.find({ status: "published", eventDate: { $gte: new Date() } }).sort({ eventDate: 1 }).limit(5).lean(),
     ]);
 
@@ -48,7 +45,6 @@ const getAdminOverview = async (_req, res, next) => {
           pendingPayments,
         },
         latestRegistrations,
-        recentNotices,
         upcomingEvents,
       },
       error: null,

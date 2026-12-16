@@ -3,7 +3,6 @@ import User from "../users/user.model.js";
 import { Membership } from "../memberships/membership.model.js";
 import Payment from "../payments/payment.model.js";
 import Notification from "../notifications/notification.model.js";
-import Notice from "../notices/notice.model.js";
 import Event from "../events/event.model.js";
 import { AuditLog } from "../admin/admin.model.js";
 
@@ -153,13 +152,12 @@ const getPublicMemberById = async (req, res, next) => {
 const getMyDashboard = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const [profile, activeMembership, pendingPaymentsCount, unreadNotificationsCount, latestNotices, upcomingEvents] =
+    const [profile, activeMembership, pendingPaymentsCount, unreadNotificationsCount, upcomingEvents] =
       await Promise.all([
         MemberProfile.findOne({ userId }).lean(),
         Membership.findOne({ userId }).populate("categoryId", "name renewalFee").sort({ createdAt: -1 }).lean(),
         Payment.countDocuments({ userId, status: { $in: ["created", "pending"] } }),
         Notification.countDocuments({ userId, isRead: false }),
-        Notice.find({ status: "published" }).sort({ publishedAt: -1 }).limit(4).lean(),
         Event.find({ status: "published", eventDate: { $gte: new Date() } }).sort({ eventDate: 1 }).limit(3).lean(),
       ]);
 
@@ -172,7 +170,6 @@ const getMyDashboard = async (req, res, next) => {
         membership: activeMembership || null,
         pendingPaymentsCount,
         unreadNotificationsCount,
-        latestNotices,
         upcomingEvents,
       },
       error: null,

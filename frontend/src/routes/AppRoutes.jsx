@@ -9,10 +9,11 @@ import MainLayout from "../layouts/MainLayout/MainLayout.jsx";
 // Public pages
 import Home from "../pages/public/Home/Home.jsx";
 import About from "../pages/public/About/About.jsx";
+import News from "../pages/public/News/News.jsx";
 import Notices from "../pages/public/Notices/Notices.jsx";
-import NoticeDetail from "../pages/public/NoticeDetail/NoticeDetail.jsx";
 import Directory from "../pages/public/Directory/Directory.jsx";
 import AdvocateProfile from "../pages/public/AdvocateProfile/AdvocateProfile.jsx";
+import BarRegistry from "../pages/public/BarRegistry/BarRegistry.jsx";
 import Committee from "../pages/public/Committee/Committee.jsx";
 import Resources from "../pages/public/Resources/Resources.jsx";
 import Gallery from "../pages/public/Gallery/Gallery.jsx";
@@ -42,8 +43,6 @@ const AdminApplications = lazy(() => import("../pages/admin/AdminApplications.js
 const AdminUsers = lazy(() => import("../pages/admin/AdminUsers.jsx"));
 const AdminMemberships = lazy(() => import("../pages/admin/AdminMemberships.jsx"));
 const AdminPayments = lazy(() => import("../pages/admin/AdminPayments.jsx"));
-const AdminNotices = lazy(() => import("../pages/admin/AdminNotices.jsx"));
-const AdminResources = lazy(() => import("../pages/admin/AdminResources.jsx"));
 const AdminCommittee = lazy(() => import("../pages/admin/AdminCommittee.jsx"));
 const AdminDirectory = lazy(() => import("../pages/admin/AdminDirectory.jsx"));
 const AdminGallery = lazy(() => import("../pages/admin/AdminGallery.jsx"));
@@ -59,10 +58,12 @@ const AppRoutes = () => (
       <Route element={<MainLayout />}>
         <Route path={PATHS.HOME} element={<Home />} />
         <Route path={PATHS.ABOUT} element={<About />} />
+        <Route path={PATHS.NEWS} element={<News />} />
         <Route path={PATHS.NOTICES} element={<Notices />} />
-        <Route path={PATHS.NOTICE_DETAIL} element={<NoticeDetail />} />
         <Route path={PATHS.DIRECTORY} element={<Directory />} />
         <Route path={PATHS.MEMBER_PUBLIC_PROFILE} element={<AdvocateProfile />} />
+        <Route path={PATHS.CLERKS} element={<BarRegistry section="clerks" />} />
+        <Route path={PATHS.INTERNS} element={<BarRegistry section="interns" />} />
         <Route path={PATHS.COMMITTEE} element={<Committee />} />
         <Route path={PATHS.RESOURCES} element={<Resources />} />
         <Route path={PATHS.GALLERY} element={<Gallery />} />
@@ -98,8 +99,6 @@ const AppRoutes = () => (
           <Route path={PATHS.ADMIN_USERS} element={<AdminUsers />} />
           <Route path={PATHS.ADMIN_MEMBERSHIPS} element={<AdminMemberships />} />
           <Route path={PATHS.ADMIN_PAYMENTS} element={<AdminPayments />} />
-          <Route path={PATHS.ADMIN_NOTICES} element={<AdminNotices />} />
-          <Route path={PATHS.ADMIN_RESOURCES} element={<AdminResources />} />
           <Route path={PATHS.ADMIN_COMMITTEE} element={<AdminCommittee />} />
           <Route path={PATHS.ADMIN_DIRECTORY} element={<AdminDirectory />} />
           <Route path={PATHS.ADMIN_GALLERY} element={<AdminGallery />} />

@@ -16,7 +16,7 @@ const MemberPreview = ({ members = [] }) => (
             className={styles.avatar}
             loading="lazy"
           />
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h3 className={styles.name}>{member.fullName}</h3>
             <div className={styles.meta}>
               <span>{member.enrollmentNumber || "Pending"}</span>
