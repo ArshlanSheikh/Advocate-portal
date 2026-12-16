@@ -1,66 +1,102 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { STATIC_NOTICES } from "../../../data/staticNotices.js";
 import Modal from "../../common/Modal/Modal.jsx";
 import styles from "./VerticalNotices.module.css";
 
+const STEP_INTERVAL_MS = 3800;
+
 const VerticalNotices = ({ notices = STATIC_NOTICES }) => {
   const [paused, setPaused] = useState(false);
+  const [startIndex, setStartIndex] = useState(0);
+  const [shifting, setShifting] = useState(false);
   const [activeNotice, setActiveNotice] = useState(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
-  const renderSet = (dup = false) =>
-    notices.map((n) => (
-      <article
-        key={`${dup ? "dup" : "orig"}-${n.id || n.title}`}
-        className={`${styles.card} ${n.isPriority ? styles.priority : ""} ${dup ? styles.dupItem : ""}`}
-        aria-hidden={dup}
-      >
-        <div className={styles.datebox} aria-hidden="true">
-          <b>{n.desktopDay}</b>
-          <small>{n.desktopMonth}</small>
-        </div>
+  const total = notices.length;
 
-        <div className={styles.body}>
-          <div className={styles.mobileMeta}>
-            {n.dateLabel}
-            {n.categoryLabel ? ` \u2022 ${n.categoryLabel}` : ""}
-          </div>
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
-          <span className={`${styles.desktopTag} ${n.isPriority ? styles.tagUrgent : ""}`}>
-            {n.isPriority ? `Urgent \u2022 ${n.categoryLabel}` : n.categoryLabel}
-          </span>
+  useEffect(() => {
+    if (total <= 3 || paused || activeNotice || reducedMotion) return;
+    const timer = setInterval(() => {
+      setShifting(true);
+    }, STEP_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [total, paused, activeNotice, reducedMotion]);
 
-          <h3>{n.title}</h3>
-          <p>{n.summary}</p>
-          <button
-            type="button"
-            className={styles.readBtn}
-            tabIndex={dup ? -1 : 0}
-            onClick={() => setActiveNotice(n)}
-          >
-            Read More &rarr;
-          </button>
-        </div>
-      </article>
-    ));
+  const handleTransitionEnd = () => {
+    if (!shifting) return;
+    setShifting(false);
+    setStartIndex((prev) => (prev + 1) % total);
+  };
+
+  if (!total) return null;
+
+  const visibleCount = reducedMotion ? total : Math.min(4, total);
+  const visibleItems = Array.from({ length: visibleCount }, (_, offset) => {
+    const idx = (startIndex + offset) % total;
+    return { item: notices[idx], key: `${notices[idx].id || idx}-${offset}` };
+  });
 
   return (
-    <div className={styles.wrapper}>
+    <div
+      className={styles.wrapper}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
       <div className={styles.sliderCard}>
-        <div className={styles.bar}>
-          <span>Live Notice Feed (Hover to pause)</span>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline"
-            onClick={() => setPaused((p) => !p)}
-          >
-            {paused ? "Resume Feed" : "Pause Feed"}
-          </button>
-        </div>
+        {!reducedMotion && (
+          <div className={styles.bar}>
+            <span>Live Notice Feed (Hover to pause)</span>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline"
+              onClick={() => setPaused((p) => !p)}
+            >
+              {paused ? "Resume Feed" : "Pause Feed"}
+            </button>
+          </div>
+        )}
 
-        <div className={`${styles.viewport} ${paused ? styles.paused : ""}`}>
-          <div className={styles.track}>
-            {renderSet(false)}
-            {notices.length > 1 && renderSet(true)}
+        <div className={styles.viewport}>
+          <div
+            className={`${styles.track} ${shifting ? styles.trackShifting : ""}`}
+            onTransitionEnd={handleTransitionEnd}
+          >
+            {visibleItems.map(({ item, key }) => (
+              <article
+                key={key}
+                className={`${styles.card} ${item.isPriority ? styles.priority : ""}`}
+              >
+                <div className={styles.metaRow}>
+                  <span className={`${styles.category} ${item.isPriority ? styles.categoryUrgent : ""}`}>
+                    {item.isPriority ? `Urgent \u2022 ${item.categoryLabel}` : item.categoryLabel}
+                  </span>
+                  <span className={styles.dateAccent}>{item.dateLabel}</span>
+                </div>
+
+                <div className={styles.contentBlock}>
+                  <h3>{item.title}</h3>
+                  <p>{item.summary}</p>
+                </div>
+
+                <div className={styles.actionRow}>
+                  <button
+                    type="button"
+                    className={styles.readBtn}
+                    onClick={() => setActiveNotice(item)}
+                  >
+                    Read More &rarr;
+                  </button>
+                </div>
+              </article>
+            ))}
           </div>
         </div>
       </div>
@@ -73,7 +109,7 @@ const VerticalNotices = ({ notices = STATIC_NOTICES }) => {
       >
         {activeNotice && (
           <div style={{ display: "grid", gap: 12 }}>
-            <div style={{ fontSize: 13, color: "var(--muted)", fontWeight: 600 }}>
+            <div style={{ fontSize: 13, color: "#a6751d", fontWeight: 700 }}>
               {activeNotice.dateLabel}
               {activeNotice.categoryLabel ? ` \u2022 ${activeNotice.categoryLabel}` : ""}
               {activeNotice.referenceNumber ? ` \u2022 Ref: ${activeNotice.referenceNumber}` : ""}

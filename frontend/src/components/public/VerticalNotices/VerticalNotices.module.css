@@ -1,5 +1,6 @@
-/* Desktop: Restored Original Vertical Scrolling Feed | Mobile: Clean Text List */
+/* 3-Card Continuous Bottom-to-Top Notice Feed + Clean Text Alignment */
 .wrapper {
+  --notice-card-h: 174px;
   width: 100%;
 }
 
@@ -11,81 +12,123 @@
 }
 
 .bar {
-  display: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #f9fafb;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--navy);
 }
 
 .viewport {
+  height: calc(var(--notice-card-h) * 3);
+  overflow: hidden;
   position: relative;
 }
 
 .track {
   display: flex;
   flex-direction: column;
+  will-change: transform;
 }
 
-.dupItem {
-  display: none;
+.trackShifting {
+  transform: translateY(calc(-1 * var(--notice-card-h)));
+  transition: transform 0.55s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
 .card {
+  height: var(--notice-card-h);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  justify-content: space-between;
   gap: 6px;
   padding: 14px 16px;
   border-bottom: 1px solid var(--line);
   background: #ffffff;
-}
-
-.card:last-child {
-  border-bottom: 0;
+  overflow: hidden;
 }
 
 .priority {
   border-left: 3px solid var(--urgent);
 }
 
-.datebox {
-  display: none;
+.metaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-.body {
-  width: 100%;
-  min-width: 0;
+.category {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--green);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.mobileMeta {
+.categoryUrgent {
+  color: var(--urgent);
+}
+
+.dateAccent {
   font-size: 12px;
   line-height: 16px;
-  font-weight: 500;
-  color: var(--muted);
-  margin-bottom: 4px;
+  font-weight: 700;
+  color: #a6751d;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
-.desktopTag {
-  display: none;
+.contentBlock {
+  flex: 1;
+  min-height: 0;
 }
 
-.body h3 {
+.contentBlock h3 {
   font-family: var(--font-serif);
-  font-size: 15px;
-  line-height: 21px;
+  font-size: 14.5px;
+  line-height: 20px;
   font-weight: 600;
   margin: 0 0 4px;
   color: var(--navy);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.body p {
-  font-size: 13.5px;
-  line-height: 20px;
+.contentBlock p {
+  font-size: 13px;
+  line-height: 18px;
   color: var(--muted);
-  margin: 0 0 8px;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.actionRow {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
 }
 
 .readBtn {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  min-height: 28px;
   background: none;
   border: 0;
   padding: 0;
@@ -98,127 +141,42 @@
   text-decoration: underline;
 }
 
-/* Desktop Design Restored (Original Continuous Vertical Feed with Datebox + Text Content) */
 @media (min-width: 768px) {
+  .wrapper {
+    --notice-card-h: 152px;
+  }
+
   .bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     padding: 12px 18px;
-    background: #f9fafb;
-    border-bottom: 1px solid var(--line);
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--navy);
-  }
-
-  .viewport {
-    height: 396px;
-    overflow: hidden;
-  }
-
-  .track {
-    animation: verticalNotices 28s linear infinite;
-  }
-
-  .viewport:hover .track,
-  .viewport:focus-within .track,
-  .paused .track {
-    animation-play-state: paused;
-  }
-
-  .dupItem {
-    display: flex;
   }
 
   .card {
-    flex-direction: row;
-    gap: 14px;
-    padding: 16px 18px;
-    align-items: flex-start;
-    transition: background-color 0.15s ease;
+    padding: 15px 20px;
   }
 
-  .card:hover {
-    background: #fcfbf8;
+  .contentBlock h3 {
+    font-size: 15.5px;
+    line-height: 21px;
   }
 
-  .datebox {
-    width: 52px;
-    height: 56px;
-    border-radius: 8px;
-    background: var(--gold-soft);
-    display: grid;
-    place-content: center;
-    text-align: center;
-    flex: none;
-    color: var(--navy);
-  }
-
-  .datebox b {
-    font: 21px var(--font-serif);
-    line-height: 1;
-  }
-
-  .datebox small {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-  }
-
-  .mobileMeta {
-    display: none;
-  }
-
-  .desktopTag {
-    display: inline-block;
-    font-size: 11px;
-    color: var(--green);
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-
-  .tagUrgent {
-    color: var(--urgent);
-  }
-
-  .body {
-    flex: 1;
-  }
-
-  .body h3 {
-    font-size: 15px;
-    margin: 2px 0 4px;
-  }
-
-  .body p {
-    font-size: 13px;
-    margin: 0 0 6px;
-  }
-
-  .readBtn {
-    min-height: 28px;
-  }
-}
-
-@keyframes verticalNotices {
-  0% {
-    transform: translateY(0%);
-  }
-  100% {
-    transform: translateY(-50%);
+  .contentBlock p {
+    font-size: 13.5px;
+    line-height: 19px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .track {
-    animation: none;
-  }
-
   .viewport {
     height: auto;
-    max-height: 440px;
-    overflow-y: auto;
+    overflow: visible;
+  }
+
+  .trackShifting {
+    transform: none;
+    transition: none;
+  }
+
+  .card {
+    height: auto;
   }
 }

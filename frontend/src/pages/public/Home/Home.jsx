@@ -72,17 +72,37 @@ const Home = () => {
 
       {settings.marqueeEnabled !== false && (
         <AnnouncementMarquee
-          notices={STATIC_NOTICES.slice(0, 4)}
+          notices={STATIC_NOTICES}
           onSelectNotice={() => navigate(PATHS.NOTICES)}
         />
       )}
+
+      <section className="section" id="resources">
+        <div className="wrap">
+          <div className={styles.secHead}>
+            <div>
+              <span className="kicker">Judicial Portals &amp; Legal Tools</span>
+              <h2>Official Member Resources</h2>
+            </div>
+            <Link to={PATHS.RESOURCES} className={`btn btn-outline btn-sm ${styles.desktopExplore}`}>
+              Explore Directory &rarr;
+            </Link>
+          </div>
+          <ResourceGrid resources={OFFICIAL_RESOURCES} />
+          <div className={styles.mobileExplore}>
+            <Link to={PATHS.RESOURCES} className="btn btn-outline">
+              Explore Directory &rarr;
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <section className={`section ${styles.noticeHighlight}`} id="notices">
         <div className="wrap">
           <div className={styles.secHead}>
             <div>
               <span className="kicker">Official Registry &amp; Circulars</span>
-              <h2>Latest Notices &amp; Announcements</h2>
+              <h2 className={styles.noticesHeading}>Latest Notices &amp; Announcements</h2>
             </div>
             <Link to={PATHS.NOTICES} className="btn btn-outline btn-sm">
               View All Notices &rarr;
@@ -107,24 +127,19 @@ const Home = () => {
         </div>
       </section>
 
-      <section className="section" id="resources">
+      <section className="section" id="committee">
         <div className="wrap">
           <div className={styles.secHead}>
             <div>
-              <span className="kicker">Judicial Portals &amp; Legal Tools</span>
-              <h2>Official Member Resources</h2>
-              <p>Direct gateways to courts, cause lists, e-Filing, Bar Council rules, and statutory libraries.</p>
+              <span className="kicker">Elected Office Bearers</span>
+              <h2>Governing Committee</h2>
+              <p>Elected office bearers leading institutional administration, Bar-Bench liaison, and welfare.</p>
             </div>
-            <Link to={PATHS.RESOURCES} className={`btn btn-outline btn-sm ${styles.desktopExplore}`}>
-              Explore Directory &rarr;
+            <Link to={PATHS.COMMITTEE} className="btn btn-outline btn-sm">
+              Full Committee &amp; Past Tenure &rarr;
             </Link>
           </div>
-          <ResourceGrid resources={OFFICIAL_RESOURCES} />
-          <div className={styles.mobileExplore}>
-            <Link to={PATHS.RESOURCES} className="btn btn-outline">
-              Explore Directory &rarr;
-            </Link>
-          </div>
+          <CommitteeShowcase committee={committee} />
         </div>
       </section>
 
@@ -162,23 +177,7 @@ const Home = () => {
         </div>
       </section>
 
-      <section className="section" id="committee">
-        <div className="wrap">
-          <div className={styles.secHead}>
-            <div>
-              <span className="kicker">Elected Office Bearers</span>
-              <h2>Governing Committee</h2>
-              <p>Elected office bearers leading institutional administration, Bar-Bench liaison, and welfare.</p>
-            </div>
-            <Link to={PATHS.COMMITTEE} className="btn btn-outline btn-sm">
-              Full Committee &amp; Past Tenure &rarr;
-            </Link>
-          </div>
-          <CommitteeShowcase committee={committee} />
-        </div>
-      </section>
-
-      <section className="section alt" id="members">
+      <section className="section" id="members">
         <div className="wrap">
           <div className={styles.secHead}>
             <div>

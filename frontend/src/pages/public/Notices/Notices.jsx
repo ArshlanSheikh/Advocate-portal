@@ -72,21 +72,19 @@ const Notices = () => {
                 <article
                   key={n.id}
                   className={`${noticeStyles.card} ${n.isPriority ? noticeStyles.priority : ""}`}
+                  style={{ height: "auto" }}
                 >
-                  <div className={noticeStyles.datebox} aria-hidden="true">
-                    <b>{n.desktopDay}</b>
-                    <small>{n.desktopMonth}</small>
-                  </div>
-                  <div className={noticeStyles.body}>
-                    <div className={noticeStyles.mobileMeta}>
-                      {n.dateLabel}
-                      {n.categoryLabel ? ` \u2022 ${n.categoryLabel}` : ""}
-                    </div>
-                    <span className={`${noticeStyles.desktopTag} ${n.isPriority ? noticeStyles.tagUrgent : ""}`}>
+                  <div className={noticeStyles.metaRow}>
+                    <span className={`${noticeStyles.category} ${n.isPriority ? noticeStyles.categoryUrgent : ""}`}>
                       {n.isPriority ? `Urgent \u2022 ${n.categoryLabel}` : n.categoryLabel}
                     </span>
+                    <span className={noticeStyles.dateAccent}>{n.dateLabel}</span>
+                  </div>
+                  <div className={noticeStyles.contentBlock}>
                     <h3>{n.title}</h3>
                     <p>{n.summary}</p>
+                  </div>
+                  <div className={noticeStyles.actionRow}>
                     <button
                       type="button"
                       className={noticeStyles.readBtn}
