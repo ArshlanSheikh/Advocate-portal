@@ -10,9 +10,11 @@ import {
   adminGetAllProfiles,
 } from "./member.controller.js";
 import { authenticate, requirePermission } from "../auth/auth.middleware.js";
+import { rateLimitPolicy } from "../../middleware/rateLimit.middleware.js";
 import { uploadPublicImage } from "../../config/storage.js";
 
 const router = express.Router();
+const profileUpdateLimiter = rateLimitPolicy("profileUpdate");
 
 // Public Advocate Directory (consented public fields only)
 router.get("/directory", getPublicDirectory);
@@ -21,11 +23,12 @@ router.get("/directory/:id", getPublicMemberById);
 // Authenticated Member Routes
 router.get("/me/dashboard", authenticate, requirePermission("profile:manage_own"), getMyDashboard);
 router.get("/me/profile", authenticate, requirePermission("profile:manage_own"), getMyProfile);
-router.put("/me/profile", authenticate, requirePermission("profile:manage_own"), updateMyProfile);
+router.put("/me/profile", authenticate, requirePermission("profile:manage_own"), profileUpdateLimiter, updateMyProfile);
 router.patch(
   "/me/photo",
   authenticate,
   requirePermission("profile:manage_own"),
+  profileUpdateLimiter,
   uploadPublicImage("avatars").single("photo"),
   updateMyPhoto
 );

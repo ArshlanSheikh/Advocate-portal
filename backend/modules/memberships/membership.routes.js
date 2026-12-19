@@ -10,13 +10,14 @@ import {
   adminDeleteCategory,
 } from "./membership.controller.js";
 import { authenticate, requirePermission } from "../auth/auth.middleware.js";
+import { rateLimitPolicy } from "../../middleware/rateLimit.middleware.js";
 
 const router = express.Router();
 
 router.get("/categories", getPublicCategories);
 
 router.get("/me", authenticate, requirePermission("membership:apply_own"), getMyMembership);
-router.post("/applications", authenticate, requirePermission("membership:apply_own"), submitApplication);
+router.post("/applications", authenticate, requirePermission("membership:apply_own"), rateLimitPolicy("membershipApply"), submitApplication);
 
 router.get("/admin/applications", authenticate, requirePermission("membership:read_all"), adminGetApplications);
 router.patch(

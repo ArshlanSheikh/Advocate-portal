@@ -8,6 +8,7 @@ import {
   adminVerifyDocument,
 } from "./document.controller.js";
 import { authenticate, requirePermission } from "../auth/auth.middleware.js";
+import { rateLimitPolicy } from "../../middleware/rateLimit.middleware.js";
 import { uploadPrivateDocument } from "../../config/storage.js";
 
 const router = express.Router();
@@ -17,6 +18,7 @@ router.post(
   "/",
   authenticate,
   requirePermission("document:manage_own"),
+  rateLimitPolicy("documentUpload"),
   uploadPrivateDocument.single("file"),
   uploadDocument
 );

@@ -15,6 +15,12 @@ import connectDB from "../config/db.js";
 import { seedDatabase } from "../seed.js";
 import User from "../modules/users/user.model.js";
 import { MembershipCategory } from "../modules/memberships/membership.model.js";
+import {
+  RATE_LIMIT_SETTINGS,
+  GLOBAL_RATE_LIMIT,
+  RATE_LIMIT_CONFIG,
+} from "../config/rateLimit.config.js";
+import { defaultRateLimitStore, InMemoryRateLimitStore } from "../middleware/rateLimit.store.js";
 
 let mongoServer;
 let memberToken;
@@ -275,5 +281,174 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     assert.equal(approveRes.status, 200);
     assert.equal(approveRes.body.data.membership.status, "active");
     assert.ok(approveRes.body.data.membership.membershipIdCode.startsWith("DBA-"));
+  });
+
+  it("Global rate limiter shares one counter per user/IP across routes and excludes /api/v1/health", async () => {
+    const origGlobalMax = GLOBAL_RATE_LIMIT.maxRequests;
+    const origGlobalEnabled = RATE_LIMIT_SETTINGS.global.enabled;
+    const origInternalEnabled = RATE_LIMIT_SETTINGS.internal.enabled;
+    defaultRateLimitStore.clear();
+
+    try {
+      RATE_LIMIT_SETTINGS.global.enabled = true;
+      RATE_LIMIT_SETTINGS.internal.enabled = false;
+      GLOBAL_RATE_LIMIT.maxRequests = 4;
+
+      // Authenticated user hits different endpoints sharing the same global user_<id> bucket
+      const r1 = await request(app).get("/api/v1/public/homepage").set("Authorization", `Bearer ${memberToken}`);
+      const r2 = await request(app).get("/api/v1/members/me/profile").set("Authorization", `Bearer ${memberToken}`);
+      const r3 = await request(app).get("/api/v1/notifications/me").set("Authorization", `Bearer ${memberToken}`);
+      const r4 = await request(app).get("/api/v1/events").set("Authorization", `Bearer ${memberToken}`);
+      assert.equal(r1.status, 200);
+      assert.equal(r2.status, 200);
+      assert.equal(r3.status, 200);
+      assert.equal(r4.status, 200);
+
+      // 5th request to ANY API route is rejected with 429
+      const blocked = await request(app).get("/api/v1/public/homepage").set("Authorization", `Bearer ${memberToken}`);
+      assert.equal(blocked.status, 429);
+      assert.equal(blocked.body.error, "RATE_LIMITED");
+
+      // Another authenticated user (different user ID) still succeeds independently
+      const otherUser = await request(app).get("/api/v1/public/homepage").set("Authorization", `Bearer ${member2Token}`);
+      assert.equal(otherUser.status, 200);
+
+      // Health endpoint stays excluded even if global limit is exhausted for guest IP
+      for (let i = 0; i < 4; i++) {
+        const g = await request(app).get("/api/v1/public/homepage");
+        assert.equal(g.status, 200);
+      }
+      const guestBlocked = await request(app).get("/api/v1/events");
+      assert.equal(guestBlocked.status, 429);
+
+      const healthOk = await request(app).get("/api/v1/health");
+      assert.equal(healthOk.status, 200);
+    } finally {
+      GLOBAL_RATE_LIMIT.maxRequests = origGlobalMax;
+      RATE_LIMIT_SETTINGS.global.enabled = origGlobalEnabled;
+      RATE_LIMIT_SETTINGS.internal.enabled = origInternalEnabled;
+      defaultRateLimitStore.clear();
+    }
+  });
+
+  it("Internal route-specific limits enforce role quotas independently and respect ON/OFF switches", async () => {
+    const origGlobalMax = GLOBAL_RATE_LIMIT.maxRequests;
+    const origGlobalEnabled = RATE_LIMIT_SETTINGS.global.enabled;
+    const origInternalEnabled = RATE_LIMIT_SETTINGS.internal.enabled;
+    const origProfileEnabled = RATE_LIMIT_CONFIG.profileUpdate.enabled;
+    const origAdvocateLimit = RATE_LIMIT_CONFIG.profileUpdate.limits.advocate;
+    const origSuperAdminLimit = RATE_LIMIT_CONFIG.profileUpdate.limits.superAdmin;
+    defaultRateLimitStore.clear();
+
+    try {
+      RATE_LIMIT_SETTINGS.global.enabled = true;
+      RATE_LIMIT_SETTINGS.internal.enabled = true;
+      GLOBAL_RATE_LIMIT.maxRequests = 100;
+      RATE_LIMIT_CONFIG.profileUpdate.enabled = true;
+      RATE_LIMIT_CONFIG.profileUpdate.limits.advocate = 2;
+      RATE_LIMIT_CONFIG.profileUpdate.limits.superAdmin = 4;
+
+      const validProfile = {
+        fullName: "Adv. Rate Limit Test",
+        enrollmentNumber: "MP/9999/2024",
+        stateBarCouncil: "MP State Bar Council",
+        chamberAddress: "Chamber 77",
+        practiceAreas: ["Civil"],
+      };
+
+      // ADVOCATE hits internal profileUpdate limit at request 3
+      const p1 = await request(app)
+        .put("/api/v1/members/me/profile")
+        .set("Authorization", `Bearer ${memberToken}`)
+        .send(validProfile);
+      const p2 = await request(app)
+        .put("/api/v1/members/me/profile")
+        .set("Authorization", `Bearer ${memberToken}`)
+        .send(validProfile);
+      const p3 = await request(app)
+        .put("/api/v1/members/me/profile")
+        .set("Authorization", `Bearer ${memberToken}`)
+        .send(validProfile);
+      assert.equal(p1.status, 200);
+      assert.equal(p2.status, 200);
+      assert.equal(p3.status, 429);
+
+      // ADMIN receives its higher role-specific limit (4 vs 2 for ADVOCATE)
+      for (let i = 0; i < 4; i++) {
+        const aOk = await request(app)
+          .put("/api/v1/members/me/profile")
+          .set("Authorization", `Bearer ${adminToken}`)
+          .send({ ...validProfile, fullName: "Admin Rate Limit Test", enrollmentNumber: "MP/8888/2020" });
+        assert.equal(aOk.status, 200);
+      }
+      const aBlocked = await request(app)
+        .put("/api/v1/members/me/profile")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ ...validProfile, fullName: "Admin Rate Limit Test", enrollmentNumber: "MP/8888/2020" });
+      assert.equal(aBlocked.status, 429);
+
+      // Independent keys: global counter still allows other routes for the same ADVOCATE
+      const otherRoute = await request(app)
+        .get("/api/v1/public/homepage")
+        .set("Authorization", `Bearer ${memberToken}`);
+      assert.equal(otherRoute.status, 200);
+
+      // Disabling individual policy skips only that policy while keeping internal enabled
+      RATE_LIMIT_CONFIG.profileUpdate.enabled = false;
+      const skippedIndividual = await request(app)
+        .put("/api/v1/members/me/profile")
+        .set("Authorization", `Bearer ${memberToken}`)
+        .send(validProfile);
+      assert.equal(skippedIndividual.status, 200);
+
+      // Re-enable policy, then turn OFF internal switch -> skips internal check while global still runs
+      RATE_LIMIT_CONFIG.profileUpdate.enabled = true;
+      RATE_LIMIT_SETTINGS.internal.enabled = false;
+      const skippedInternal = await request(app)
+        .put("/api/v1/members/me/profile")
+        .set("Authorization", `Bearer ${memberToken}`)
+        .send(validProfile);
+      assert.equal(skippedInternal.status, 200);
+
+      // OFF + OFF disables rate limiting completely
+      RATE_LIMIT_SETTINGS.global.enabled = false;
+      GLOBAL_RATE_LIMIT.maxRequests = 1;
+      const noLimit1 = await request(app).get("/api/v1/public/homepage");
+      const noLimit2 = await request(app).get("/api/v1/public/homepage");
+      assert.equal(noLimit1.status, 200);
+      assert.equal(noLimit2.status, 200);
+    } finally {
+      GLOBAL_RATE_LIMIT.maxRequests = origGlobalMax;
+      RATE_LIMIT_SETTINGS.global.enabled = origGlobalEnabled;
+      RATE_LIMIT_SETTINGS.internal.enabled = origInternalEnabled;
+      RATE_LIMIT_CONFIG.profileUpdate.enabled = origProfileEnabled;
+      RATE_LIMIT_CONFIG.profileUpdate.limits.advocate = origAdvocateLimit;
+      RATE_LIMIT_CONFIG.profileUpdate.limits.superAdmin = origSuperAdminLimit;
+      defaultRateLimitStore.clear();
+    }
+  });
+
+  it("InMemoryRateLimitStore performs lazy expiration and periodic cleanup", async () => {
+    const store = new InMemoryRateLimitStore({ cleanupIntervalMs: 60 * 60 * 1000 });
+    try {
+      const t0 = 1_000_000;
+      const first = await store.increment("rate-limit:global:user_1", 1000, t0);
+      assert.equal(first.count, 1);
+
+      const second = await store.increment("rate-limit:global:user_1", 1000, t0 + 500);
+      assert.equal(second.count, 2);
+
+      // After expiration window, lazy reset restarts counter at 1
+      const afterReset = await store.increment("rate-limit:global:user_1", 1000, t0 + 1500);
+      assert.equal(afterReset.count, 1);
+
+      // Expired entries are purged by cleanup()
+      await store.increment("rate-limit:documentUpload:user_2", 500, t0 + 1500);
+      const removed = store.cleanup(t0 + 2600);
+      assert.equal(removed, 2);
+      assert.equal(store.get("rate-limit:global:user_1", t0 + 2600), null);
+    } finally {
+      store.destroy();
+    }
   });
 });

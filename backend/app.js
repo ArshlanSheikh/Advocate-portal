@@ -5,6 +5,7 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import moduleRoutes from "./modules/index.js";
 import { getUploadRoot } from "./config/storage.js";
+import { globalRateLimiter } from "./middleware/rateLimit.middleware.js";
 
 const app = express();
 
@@ -48,7 +49,8 @@ app.use((req, _res, next) => {
 // Serve ONLY public uploads statically; private verification documents require /api/v1/documents/:id/download
 app.use("/uploads/public", express.static(path.join(getUploadRoot(), "public")));
 
-// Central API mount
+// Central API mount (Global Rate Limiting runs before all API routes)
+app.use("/api/v1", globalRateLimiter);
 app.use("/api/v1", moduleRoutes);
 
 // 404 fallback
