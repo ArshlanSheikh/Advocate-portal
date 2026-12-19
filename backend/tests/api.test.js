@@ -13,6 +13,7 @@ process.env.RAZORPAY_KEY_SECRET = "test_rzp_secret_12345";
 import app from "../app.js";
 import connectDB from "../config/db.js";
 import { seedDatabase } from "../seed.js";
+import User from "../modules/users/user.model.js";
 import { MembershipCategory } from "../modules/memberships/membership.model.js";
 
 let mongoServer;
@@ -54,18 +55,19 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     assert.equal(res.body.data.gallery.length, 7);
   });
 
-  it("POST /api/v1/auth/register enforces role=member even if client passes role=super_admin", async () => {
+  it("POST /api/v1/auth/register enforces ADVOCATE even if client passes SUPER_ADMIN", async () => {
     const res = await request(app).post("/api/v1/auth/register").send({
       fullName: "Adv. Test Applicant",
       email: "applicant1@example.com",
       mobile: "9876543210",
       password: "Password@123",
-      role: "super_admin",
+      role: "SUPER_ADMIN",
     });
 
     assert.equal(res.status, 201);
     assert.equal(res.body.success, true);
-    assert.equal(res.body.data.user.role, "member");
+    assert.equal(res.body.data.user.role, "ADVOCATE");
+    assert.ok(res.body.data.user.permissions.includes("advocate:access"));
     memberToken = res.body.data.accessToken;
 
     const res2 = await request(app).post("/api/v1/auth/register").send({
@@ -75,10 +77,11 @@ describe("Bar Association Management System API & RBAC Suite", () => {
       password: "Password@123",
     });
     assert.equal(res2.status, 201);
+    assert.equal(res2.body.data.user.role, "ADVOCATE");
     member2Token = res2.body.data.accessToken;
   });
 
-  it("RBAC blocks unauthenticated and member calls to admin endpoints", async () => {
+  it("RBAC blocks unauthenticated and ADVOCATE calls to admin endpoints", async () => {
     const unauth = await request(app).get("/api/v1/admin/overview");
     assert.equal(unauth.status, 401);
 
@@ -100,20 +103,89 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     assert.equal(removedResourcesRes.status, 404);
   });
 
-  it("POST /api/v1/auth/admin/login rejects member accounts and accepts seeded super_admin", async () => {
+  it("POST /api/v1/auth/admin/login rejects ADVOCATE/CLERK and accepts ADMIN & SUPER_ADMIN", async () => {
     const denied = await request(app).post("/api/v1/auth/admin/login").send({
       email: "applicant1@example.com",
       password: "Password@123",
     });
     assert.equal(denied.status, 403);
 
+    const clerkDenied = await request(app).post("/api/v1/auth/admin/login").send({
+      email: "clerk@districtbarassociation.org",
+      password: "Member@12345",
+    });
+    assert.equal(clerkDenied.status, 403);
+
+    const adminAllowed = await request(app).post("/api/v1/auth/admin/login").send({
+      email: "admin@districtbarassociation.org",
+      password: "Admin@12345",
+    });
+    assert.equal(adminAllowed.status, 200);
+    assert.equal(adminAllowed.body.data.user.role, "ADMIN");
+    const subAdminToken = adminAllowed.body.data.accessToken;
+
     const allowed = await request(app).post("/api/v1/auth/admin/login").send({
       email: "superadmin@districtbarassociation.org",
       password: "Admin@12345",
     });
     assert.equal(allowed.status, 200);
-    assert.equal(allowed.body.data.user.role, "super_admin");
+    assert.equal(allowed.body.data.user.role, "SUPER_ADMIN");
+    assert.deepEqual(allowed.body.data.user.permissions, ["*"]);
     adminToken = allowed.body.data.accessToken;
+
+    // All six roles authenticate via /auth/login
+    for (const [email, pass, expectedRole, expectedPerm] of [
+      ["clerk@districtbarassociation.org", "Member@12345", "CLERK", "clerk:access"],
+      ["typist@districtbarassociation.org", "Member@12345", "TYPIST", "typist:access"],
+      ["stampvendor@districtbarassociation.org", "Member@12345", "STAMP_VENDOR", "stamp_vendor:access"],
+    ]) {
+      const loginRes = await request(app).post("/api/v1/auth/login").send({ email, password: pass });
+      assert.equal(loginRes.status, 200);
+      assert.equal(loginRes.body.data.user.role, expectedRole);
+      assert.ok(loginRes.body.data.user.permissions.includes(expectedPerm));
+    }
+
+    // Role modification security rules
+    const superAdminDoc = await User.findOne({ role: "SUPER_ADMIN" });
+    const adminDoc = await User.findOne({ role: "ADMIN" });
+    const memberDoc = await User.findOne({ email: "applicant1@example.com" });
+
+    // 1. Self role modification blocked even for SUPER_ADMIN
+    const selfRoleRes = await request(app)
+      .patch(`/api/v1/users/${superAdminDoc._id}/role`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ role: "ADMIN" });
+    assert.equal(selfRoleRes.status, 403);
+
+    // 2. ADMIN cannot modify SUPER_ADMIN account or escalate roles to ADMIN/SUPER_ADMIN
+    const adminTouchSuper = await request(app)
+      .patch(`/api/v1/users/${superAdminDoc._id}/role`)
+      .set("Authorization", `Bearer ${subAdminToken}`)
+      .send({ role: "CLERK" });
+    assert.equal(adminTouchSuper.status, 403);
+
+    const adminEscalate = await request(app)
+      .patch(`/api/v1/users/${memberDoc._id}/role`)
+      .set("Authorization", `Bearer ${subAdminToken}`)
+      .send({ role: "ADMIN" });
+    assert.equal(adminEscalate.status, 403);
+
+    // 3. ADMIN can manage ADVOCATE/CLERK/TYPIST/STAMP_VENDOR roles
+    const adminAssignTypist = await request(app)
+      .patch(`/api/v1/users/${memberDoc._id}/role`)
+      .set("Authorization", `Bearer ${subAdminToken}`)
+      .send({ role: "TYPIST" });
+    assert.equal(adminAssignTypist.status, 200);
+    assert.equal(adminAssignTypist.body.data.user.role, "TYPIST");
+
+    // Restore memberDoc back to ADVOCATE via SUPER_ADMIN
+    const restoreRes = await request(app)
+      .patch(`/api/v1/users/${memberDoc._id}/role`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ role: "ADVOCATE" });
+    assert.equal(restoreRes.status, 200);
+    assert.equal(restoreRes.body.data.user.role, "ADVOCATE");
+    assert.ok(adminDoc);
   });
 
   it("Public directory strips private phone/email when publicVisibility toggles are false", async () => {

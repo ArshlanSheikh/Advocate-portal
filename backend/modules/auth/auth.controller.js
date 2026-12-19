@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import User from "../users/user.model.js";
+import User, { ADMIN_PORTAL_ROLES, MEMBER_PORTAL_ROLES } from "../users/user.model.js";
 import MemberProfile from "../members/member.model.js";
 import { RefreshToken, PasswordResetToken } from "./auth.model.js";
 import { resolvePermissions } from "./auth.middleware.js";
@@ -111,13 +111,18 @@ const register = async (req, res, next) => {
 
     const passwordHash = await bcrypt.hash(String(incoming.password), 12);
 
-    // Explicitly enforce role: "member" — never trust client-supplied role
+    // Allow only non-privileged member portal roles on public registration — never ADMIN/SUPER_ADMIN
+    const requestedRole = String(incoming.role || "").trim().toUpperCase();
+    const assignedRole = MEMBER_PORTAL_ROLES.includes(requestedRole)
+      ? requestedRole
+      : "ADVOCATE";
+
     const user = await User.create({
       fullName: String(incoming.fullName).trim(),
       email,
       mobile: String(incoming.mobile).trim(),
       passwordHash,
-      role: "member",
+      role: assignedRole,
       accountStatus: "active",
     });
 
@@ -228,9 +233,7 @@ const loginWithRoles = async (req, res, next, allowedRoles = null) => {
 };
 
 const login = (req, res, next) => loginWithRoles(req, res, next, null);
-
-const adminLogin = (req, res, next) =>
-  loginWithRoles(req, res, next, ["committee_staff", "admin", "super_admin"]);
+const adminLogin = (req, res, next) => loginWithRoles(req, res, next, ADMIN_PORTAL_ROLES);
 
 const refresh = async (req, res, next) => {
   try {

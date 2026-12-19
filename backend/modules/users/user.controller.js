@@ -1,4 +1,4 @@
-import User from "./user.model.js";
+import User, { USER_ROLES, MEMBER_PORTAL_ROLES, ADMIN_PORTAL_ROLES } from "./user.model.js";
 import MemberProfile from "../members/member.model.js";
 import { Membership } from "../memberships/membership.model.js";
 import { RefreshToken } from "../auth/auth.model.js";
@@ -126,10 +126,10 @@ const updateUserStatus = async (req, res, next) => {
       });
     }
 
-    if (target.role === "super_admin" && req.user.role !== "super_admin") {
+    if (ADMIN_PORTAL_ROLES.includes(target.role) && req.user.role !== "SUPER_ADMIN") {
       return res.status(403).json({
         success: false,
-        message: "Cannot modify a Super Admin account",
+        message: "Only Super Admin can modify administrator accounts",
         data: null,
         error: "FORBIDDEN",
       });
@@ -179,8 +179,7 @@ const updateUserStatus = async (req, res, next) => {
 const updateUserRole = async (req, res, next) => {
   try {
     const { role, customPermissions } = req.body || {};
-    const allowedRoles = ["member", "committee_staff", "admin", "super_admin"];
-    if (!allowedRoles.includes(role)) {
+    if (!USER_ROLES.includes(role)) {
       return res.status(400).json({
         success: false,
         message: "Invalid role specified",
@@ -199,10 +198,32 @@ const updateUserRole = async (req, res, next) => {
       });
     }
 
-    // Prevent demoting the last remaining super_admin
-    if (target.role === "super_admin" && role !== "super_admin") {
+    // Users cannot modify their own role
+    if (target._id.toString() === req.user.id) {
+      return res.status(403).json({
+        success: false,
+        message: "Users cannot modify their own role",
+        data: null,
+        error: "SELF_ROLE_MODIFICATION_BLOCKED",
+      });
+    }
+
+    // ADMIN cannot modify SUPER_ADMIN or other ADMIN accounts, and cannot assign admin/super_admin roles
+    if (req.user.role !== "SUPER_ADMIN") {
+      if (ADMIN_PORTAL_ROLES.includes(target.role) || !MEMBER_PORTAL_ROLES.includes(role)) {
+        return res.status(403).json({
+          success: false,
+          message: "Only Super Admin can manage administrator roles",
+          data: null,
+          error: "FORBIDDEN",
+        });
+      }
+    }
+
+    // Prevent demoting the last remaining SUPER_ADMIN
+    if (target.role === "SUPER_ADMIN" && role !== "SUPER_ADMIN") {
       const superAdminCount = await User.countDocuments({
-        role: "super_admin",
+        role: "SUPER_ADMIN",
         accountStatus: "active",
       });
       if (superAdminCount <= 1) {
@@ -217,7 +238,7 @@ const updateUserRole = async (req, res, next) => {
 
     const previousRole = target.role;
     target.role = role;
-    if (Array.isArray(customPermissions)) {
+    if (req.user.role === "SUPER_ADMIN" && Array.isArray(customPermissions)) {
       target.customPermissions = customPermissions.map((p) => String(p));
     }
     await target.save();

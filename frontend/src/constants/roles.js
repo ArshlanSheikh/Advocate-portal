@@ -1,11 +1,28 @@
 export const ROLES = {
-  MEMBER: "member",
-  COMMITTEE_STAFF: "committee_staff",
-  ADMIN: "admin",
-  SUPER_ADMIN: "super_admin",
+  SUPER_ADMIN: "SUPER_ADMIN",
+  ADMIN: "ADMIN",
+  ADVOCATE: "ADVOCATE",
+  CLERK: "CLERK",
+  TYPIST: "TYPIST",
+  STAMP_VENDOR: "STAMP_VENDOR",
 };
 
-export const ADMIN_ROLES = [ROLES.COMMITTEE_STAFF, ROLES.ADMIN, ROLES.SUPER_ADMIN];
+export const ADMIN_ROLES = [ROLES.ADMIN, ROLES.SUPER_ADMIN];
+export const MEMBER_ROLES = [
+  ROLES.ADVOCATE,
+  ROLES.CLERK,
+  ROLES.TYPIST,
+  ROLES.STAMP_VENDOR,
+];
+
+export const ROLE_LABELS = {
+  [ROLES.SUPER_ADMIN]: "Super Admin",
+  [ROLES.ADMIN]: "Admin",
+  [ROLES.ADVOCATE]: "Advocate",
+  [ROLES.CLERK]: "Clerk",
+  [ROLES.TYPIST]: "Typist",
+  [ROLES.STAMP_VENDOR]: "Stamp Vendor",
+};
 
 export const hasPermission = (user, permission) => {
   if (!user || !Array.isArray(user.permissions)) return false;

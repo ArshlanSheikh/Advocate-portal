@@ -2,7 +2,7 @@ import CommitteeMember from "../committee/committee.model.js";
 import MemberProfile from "../members/member.model.js";
 import GalleryItem from "../gallery/gallery.model.js";
 import Event from "../events/event.model.js";
-import User from "../users/user.model.js";
+import User, { MEMBER_PORTAL_ROLES } from "../users/user.model.js";
 import { SiteSetting } from "../admin/admin.model.js";
 
 const getHomepageAggregate = async (_req, res, next) => {
@@ -24,7 +24,7 @@ const getHomepageAggregate = async (_req, res, next) => {
         .lean(),
       GalleryItem.find({ isPublished: true }).sort({ displayOrder: 1 }).limit(7).lean(),
       Event.find({ status: "published", eventDate: { $gte: new Date() } }).sort({ eventDate: 1 }).limit(3).lean(),
-      User.countDocuments({ role: "member", accountStatus: "active" }),
+      User.countDocuments({ role: { $in: MEMBER_PORTAL_ROLES }, accountStatus: "active" }),
     ]);
 
     const settings = settingsDoc || {

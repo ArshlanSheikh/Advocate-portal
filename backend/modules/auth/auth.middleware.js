@@ -1,58 +1,43 @@
 import jwt from "jsonwebtoken";
 import User from "../users/user.model.js";
 
+const MEMBER_BASE_PERMISSIONS = [
+  "public:read",
+  "profile:manage_own",
+  "membership:apply_own",
+  "payment:create_own",
+  "payment:read_own",
+  "document:manage_own",
+  "notification:read_own",
+];
+
 export const ROLE_PERMISSIONS = {
-  member: [
-    "public:read",
-    "profile:manage_own",
-    "membership:apply_own",
-    "payment:create_own",
-    "payment:read_own",
-    "document:manage_own",
-    "notification:read_own",
-  ],
-  committee_staff: [
-    "public:read",
-    "profile:manage_own",
-    "membership:apply_own",
-    "payment:create_own",
-    "payment:read_own",
-    "document:manage_own",
-    "notification:read_own",
-    "admin:overview",
-    "membership:read_all",
-    "document:verify",
-    "gallery:manage",
-    "event:manage",
-    "contact:manage",
-  ],
-  admin: [
-    "public:read",
-    "profile:manage_own",
+  ADVOCATE: [...MEMBER_BASE_PERMISSIONS, "advocate:access"],
+  CLERK: [...MEMBER_BASE_PERMISSIONS, "clerk:access"],
+  TYPIST: [...MEMBER_BASE_PERMISSIONS, "typist:access"],
+  STAMP_VENDOR: [...MEMBER_BASE_PERMISSIONS, "stamp_vendor:access"],
+  ADMIN: [
+    ...MEMBER_BASE_PERMISSIONS,
     "profile:read_all",
     "profile:manage_all",
-    "membership:apply_own",
     "membership:read_all",
     "membership:approve",
     "membership:manage_categories",
-    "payment:create_own",
-    "payment:read_own",
     "payment:read_all",
     "payment:verify_offline",
     "payment:refund",
-    "document:manage_own",
     "document:verify",
-    "notification:read_own",
     "admin:overview",
     "user:read_all",
     "user:manage_status",
+    "user:manage_roles",
     "committee:manage",
     "gallery:manage",
     "event:manage",
     "contact:manage",
     "audit:read",
   ],
-  super_admin: ["*"],
+  SUPER_ADMIN: ["*"],
 };
 
 export const resolvePermissions = (role, customPermissions = []) => {

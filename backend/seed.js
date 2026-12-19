@@ -51,33 +51,47 @@ export const seedDatabase = async () => {
     ]);
   }
 
-  // Seed Super Admin, Admin, Committee Staff, and Featured Advocates
-  const staffAccounts = [
+  // Seed Super Admin, Admin, Practitioner Role Accounts, and Featured Advocates
+  const roleAccounts = [
     {
       fullName: "Bar Registry Super Admin",
       email: "superadmin@districtbarassociation.org",
       mobile: "+91-755-248-9100",
       passwordPlain: "Admin@12345",
-      role: "super_admin",
+      role: "SUPER_ADMIN",
     },
     {
       fullName: "Bar Secretariat Admin",
       email: "admin@districtbarassociation.org",
       mobile: "+91-755-248-9101",
       passwordPlain: "Admin@12345",
-      role: "admin",
+      role: "ADMIN",
     },
     {
-      fullName: "Committee Desk Staff",
-      email: "staff@districtbarassociation.org",
+      fullName: "Registered Court Clerk",
+      email: "clerk@districtbarassociation.org",
       mobile: "+91-755-248-9102",
-      passwordPlain: "Staff@12345",
-      role: "committee_staff",
+      passwordPlain: "Member@12345",
+      role: "CLERK",
+    },
+    {
+      fullName: "Court Precinct Typist",
+      email: "typist@districtbarassociation.org",
+      mobile: "+91-755-248-9103",
+      passwordPlain: "Member@12345",
+      role: "TYPIST",
+    },
+    {
+      fullName: "Authorized Stamp Vendor",
+      email: "stampvendor@districtbarassociation.org",
+      mobile: "+91-755-248-9104",
+      passwordPlain: "Member@12345",
+      role: "STAMP_VENDOR",
     },
   ];
 
   let superAdmin = null;
-  for (const acc of staffAccounts) {
+  for (const acc of roleAccounts) {
     let existing = await User.findOne({ email: acc.email });
     if (!existing) {
       existing = await User.create({
@@ -90,7 +104,7 @@ export const seedDatabase = async () => {
         isEmailVerified: true,
       });
     }
-    if (acc.role === "super_admin") {
+    if (acc.role === "SUPER_ADMIN") {
       superAdmin = existing;
     }
   }
@@ -181,7 +195,7 @@ export const seedDatabase = async () => {
         email: adv.email,
         mobile: adv.mobile,
         passwordHash: memberHash,
-        role: "member",
+        role: "ADVOCATE",
         accountStatus: "active",
         isEmailVerified: true,
       });

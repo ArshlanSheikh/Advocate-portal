@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ROLES, hasPermission } from "../../constants/roles.js";
+import { ROLES, ADMIN_ROLES, MEMBER_ROLES, ROLE_LABELS, hasPermission } from "../../constants/roles.js";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useDebounce } from "../../hooks/useDebounce.js";
 import { useFetch } from "../../hooks/useFetch.js";
@@ -10,8 +10,10 @@ import styles from "./AdminPages.module.css";
 
 const AdminUsers = () => {
   const { user: currentUser } = useAuth();
+  const isSuperAdmin = currentUser?.role === ROLES.SUPER_ADMIN;
   const canManageStatus = hasPermission(currentUser, "user:manage_status");
-  const canManageRoles = hasPermission(currentUser, "rbac:manage");
+  const canManageRoles = hasPermission(currentUser, "user:manage_roles");
+  const assignableRoles = isSuperAdmin ? Object.values(ROLES) : MEMBER_ROLES;
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -83,10 +85,11 @@ const AdminUsers = () => {
             }}
           >
             <option value="all">All Roles</option>
-            <option value={ROLES.MEMBER}>Member</option>
-            <option value={ROLES.COMMITTEE_STAFF}>Committee Staff</option>
-            <option value={ROLES.ADMIN}>Admin</option>
-            <option value={ROLES.SUPER_ADMIN}>Super Admin</option>
+            {Object.values(ROLES).map((r) => (
+              <option key={r} value={r}>
+                {ROLE_LABELS[r] || r}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -121,22 +124,29 @@ const AdminUsers = () => {
             {
               key: "role",
               header: "Role",
-              render: (u) =>
-                canManageRoles && u._id !== currentUser?.id ? (
+              render: (u) => {
+                const targetIsAdmin = ADMIN_ROLES.includes(u.role);
+                const allowRoleEdit =
+                  canManageRoles && u._id !== currentUser?.id && (isSuperAdmin || !targetIsAdmin);
+                return allowRoleEdit ? (
                   <select
                     className="field"
-                    style={{ minHeight: 34, padding: "4px 8px", width: 155 }}
+                    style={{ minHeight: 34, padding: "4px 8px", width: 165 }}
                     value={u.role}
                     onChange={(e) => handleRoleChange(u._id, e.target.value)}
                   >
-                    <option value={ROLES.MEMBER}>Member</option>
-                    <option value={ROLES.COMMITTEE_STAFF}>Committee Staff</option>
-                    <option value={ROLES.ADMIN}>Admin</option>
-                    <option value={ROLES.SUPER_ADMIN}>Super Admin</option>
+                    {assignableRoles.map((r) => (
+                      <option key={r} value={r}>
+                        {ROLE_LABELS[r] || r}
+                      </option>
+                    ))}
                   </select>
                 ) : (
-                  <span className="status-pill status-pill--neutral">{u.role}</span>
-                ),
+                  <span className="status-pill status-pill--neutral">
+                    {ROLE_LABELS[u.role] || u.role}
+                  </span>
+                );
+              },
             },
             {
               key: "accountStatus",
@@ -150,8 +160,9 @@ const AdminUsers = () => {
             {
               key: "actions",
               header: "Actions",
-              render: (u) =>
-                canManageStatus && u._id !== currentUser?.id ? (
+              render: (u) => {
+                const canTouchTarget = isSuperAdmin || !ADMIN_ROLES.includes(u.role);
+                return canManageStatus && u._id !== currentUser?.id && canTouchTarget ? (
                   <div className={styles.actionsCell}>
                     {u.accountStatus !== "active" ? (
                       <button
@@ -173,7 +184,8 @@ const AdminUsers = () => {
                   </div>
                 ) : (
                   "—"
-                ),
+                );
+              },
             },
           ]}
         />

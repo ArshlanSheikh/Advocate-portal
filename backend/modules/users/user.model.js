@@ -1,5 +1,17 @@
 import mongoose from "mongoose";
 
+export const USER_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "ADVOCATE",
+  "CLERK",
+  "TYPIST",
+  "STAMP_VENDOR",
+];
+
+export const ADMIN_PORTAL_ROLES = ["SUPER_ADMIN", "ADMIN"];
+export const MEMBER_PORTAL_ROLES = ["ADVOCATE", "CLERK", "TYPIST", "STAMP_VENDOR"];
+
 const userSchema = new mongoose.Schema(
   {
     fullName: {
@@ -28,8 +40,8 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["member", "committee_staff", "admin", "super_admin"],
-      default: "member",
+      enum: USER_ROLES,
+      default: "ADVOCATE",
       index: true,
     },
     customPermissions: {
