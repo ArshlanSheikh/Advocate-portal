@@ -2,8 +2,9 @@ import { NavLink } from "react-router-dom";
 import { PATHS } from "../../../constants/paths.js";
 import styles from "./MobileBar.module.css";
 
-const MobileBar = () => {
-  const linkClass = ({ isActive }) => `${styles.tab} ${isActive ? styles.tabActive : ""}`;
+const MobileBar = ({ onAccountClick }) => {
+  const linkClass = ({ isActive }) =>
+    `${styles.tab} ${isActive ? styles.tabActive : ""}`;
   const iconProps = {
     width: 19,
     height: 19,
@@ -47,6 +48,25 @@ const MobileBar = () => {
         </svg>
         <span>Bar</span>
       </NavLink>
+
+      <button
+        type="button"
+        className={styles.tab}
+        onClick={onAccountClick}
+      >
+        <svg {...iconProps}>
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg>
+        <span>Account</span>
+      </button>
+      {/* <NavLink to={PATHS.ACCOUNT} className={linkClass}>
+        <svg {...iconProps}>
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg>
+        <span>Account</span>
+      </NavLink> */}
     </nav>
   );
 };

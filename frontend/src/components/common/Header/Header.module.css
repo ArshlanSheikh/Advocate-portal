@@ -1,17 +1,20 @@
 /* Mobile-First Header Styles — Restores Centered Identity & Bilateral Nav */
 .topline {
-  background: var(--navy-deep);
-  color: #dce5ed;
+  /* background: var(--navy-deep); */
+  background-color: #f0e2c4;
+  color: black;
   font-size: 12px;
   padding: 6px 0;
 }
 
 .toplineInner {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
   align-items: center;
   gap: 12px;
   text-align: center;
+ 
+  padding-inline: 20px;
 }
 
 .toplineRight {
@@ -19,15 +22,18 @@
 }
 
 .topline a {
-  color: #f1d59f;
+  color: white;
 }
 
 .header {
-  background: #fff;
+  /* background: #fff; */
+      /* background-color: #333; */
+      background-color: black;
+   /* background-color: red; */
   position: sticky;
   top: 0;
   z-index: 95;
-  border-bottom: 1px solid var(--line);
+  /* border-bottom: 1px solid var(--line); */
 }
 
 .headerGrid {
@@ -54,18 +60,24 @@
 .navLeft,
 .navRight {
   display: none;
+   /* background-color: rgb(0, 255, 47); */
+}
+.navLeft{
+  justify-content: left;
 }
 
 .navRightZone {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+   /* background-color: rgb(0, 255, 47); */
 }
 
 .navLink {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
-  color: var(--ink);
+  /* color: var(--ink); */
+  color: white;
   padding: 6px 0;
   border-top: 0;
   border-left: 0;
@@ -74,7 +86,7 @@
   background: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 7px;
   white-space: nowrap;
   transition: color 0.15s ease, border-color 0.15s ease;
 }
@@ -104,6 +116,7 @@
   display: grid;
   place-items: center;
   color: var(--navy);
+  /* color: white; */
   flex-shrink: 0;
 }
 
@@ -111,7 +124,8 @@
   font-family: var(--font-serif);
   font-size: 14px;
   line-height: 1.15;
-  color: var(--navy);
+  /* color: var(--navy); */
+  color: white;
   letter-spacing: 0.01em;
 }
 
@@ -177,22 +191,32 @@
 .userAction {
   position: relative;
   background: none;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  width: 44px;
+  /* border: 1px solid transparent; */
+  /* border-radius: 50%; */
+  padding: 8px 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  width: auto;
   height: 44px;
-  color: var(--navy);
+  /* color: var(--navy); */
+  color: white;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+    cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.userAction svg {
+  flex-shrink: 0;
+  display: block;
 }
 
 .userAction:hover,
 .userActionOpen {
-  color: var(--navy);
-  background: var(--cream);
-  border-color: #d9c18e;
+   color: var(--gold);
+  /* border-bottom: none; */
+    border-bottom-color: var(--gold);
 }
 
 .authDot {
@@ -375,15 +399,15 @@
   .navLeft {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    /* justify-content: flex-end; */
     gap: clamp(12px, 1.3vw, 20px);
-    padding-right: 10px;
+    padding-left: 60px;
   }
 
   .navRightZone {
-    justify-content: space-between;
+    /* justify-content: space-between; */
     gap: 12px;
-    padding-left: 10px;
+    padding-right: 60px;
   }
 
   .headerIcons {

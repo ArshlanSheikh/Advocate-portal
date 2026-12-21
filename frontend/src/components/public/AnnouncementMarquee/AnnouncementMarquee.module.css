@@ -1,19 +1,24 @@
 /* Full-Width Right-to-Left Marquee — Same Dark Navy as Top Header */
 .bar {
-  background: var(--navy-deep);
+  /* background: var(--navy-deep); */
+  background-color: black;
+  /* background-color: black; */
   color: #f1f5f9;
   border-bottom: 1px solid var(--navy2);
   font-size: 13px;
   font-weight: 500;
   overflow: hidden;
   width: 100%;
+  height: 70px;
 }
 
 .viewport {
   width: 100%;
+  height: 100%;
   overflow: hidden;
   display: flex;
   align-items: center;
+  justify-content: center;
 }
 
 .track {
@@ -56,6 +61,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  justify-content: center;
 }
 
 .item:hover {

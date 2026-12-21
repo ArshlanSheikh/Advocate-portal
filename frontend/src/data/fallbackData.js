@@ -41,6 +41,7 @@ export const FALLBACK_HOMEPAGE = {
   ],
   gallery: [
     { _id: "g1", title: "Annual Oath & Senior Counsel Felicitation", caption: "Award Ceremony", imageUrl: "/images/bar-ceremony.jpg", collageSpanHint: "c-1" },
+    // { _id: "g1", title: "Annual Oath & Senior Counsel Felicitation", caption: "Award Ceremony", imageUrl: "/images/herobg.jpg", collageSpanHint: "c-1" },
     { _id: "g2", title: "CLE Constitutional Lecture", caption: "Seminar", imageUrl: "/images/legal-seminar.jpg", collageSpanHint: "c-2" },
     { _id: "g3", title: "Central Bar Law Library", caption: "Library", imageUrl: "/images/law-library.jpg", collageSpanHint: "c-3" },
     { _id: "g4", title: "Free Legal Aid Camp", caption: "Outreach", imageUrl: "/images/legal-aid-camp.jpg", collageSpanHint: "c-4" },
