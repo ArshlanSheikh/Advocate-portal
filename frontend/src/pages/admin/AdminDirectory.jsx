@@ -65,6 +65,8 @@ const AdminDirectory = () => {
           totalPages={data?.totalPages || 1}
           onPageChange={setPage}
           columns={[
+            
+            
             {
               key: "fullName",
               header: "Advocate",
@@ -75,6 +77,12 @@ const AdminDirectory = () => {
                 </div>
               ),
             },
+
+
+
+
+
+
             { key: "enrollmentNumber", header: "Enrollment No." },
             {
               key: "verificationStatus",

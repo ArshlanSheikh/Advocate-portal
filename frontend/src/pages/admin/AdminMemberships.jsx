@@ -26,6 +26,8 @@ const AdminMemberships = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
+const [deleteId, setDeleteId] = useState(null);
+
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [banner, setBanner] = useState({ type: "", text: "" });
@@ -80,15 +82,50 @@ const AdminMemberships = () => {
     }
   };
 
+
+
+  // const handleDelete = async (id) => {
+  //   try {
+  //     await adminService.deleteCategory(id);
+  //     setBanner({ type: "ok", text: "Category removed." });
+  //     refetch();
+  //   } catch (err) {
+  //     setBanner({ type: "err", text: err.message || "Unable to delete category." });
+  //   }
+  // };
+
+
+
   const handleDelete = async (id) => {
-    try {
-      await adminService.deleteCategory(id);
-      setBanner({ type: "ok", text: "Category removed." });
-      refetch();
-    } catch (err) {
-      setBanner({ type: "err", text: err.message || "Unable to delete category." });
-    }
-  };
+  try {
+    await adminService.deleteCategory(id);
+
+    // Close confirmation popup after deletion
+    setDeleteId(null);
+
+    setBanner({
+      type: "ok",
+      text: "Category removed.",
+    });
+
+    refetch();
+
+  } catch (err) {
+    setBanner({
+      type: "err",
+      text: err.message || "Unable to delete category.",
+    });
+  }
+};
+
+
+
+
+
+
+
+
+
 
   return (
     <div>
@@ -106,7 +143,14 @@ const AdminMemberships = () => {
         <div className={banner.type === "ok" ? styles.bannerOk : styles.bannerErr}>{banner.text}</div>
       )}
 
-      <section className={styles.panel}>
+
+
+      {/* <section className={styles.panel}> */}
+
+<section className={`${styles.panel} ${styles.membershipPanel}`}>
+
+
+
         <DataTable
           loading={loading}
           error={error}
@@ -128,9 +172,23 @@ const AdminMemberships = () => {
                   <button type="button" className="btn btn-sm btn-outline" onClick={() => openEdit(c)}>
                     Edit
                   </button>
+                 
+{/*                  
                   <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDelete(c._id)}>
                     Delete
-                  </button>
+                  </button> */}
+
+
+
+                  <button
+  type="button"
+  className="btn btn-sm btn-danger"
+  onClick={() => setDeleteId(c._id)}
+>
+  Delete
+</button>
+
+
                 </div>
               ),
             },
@@ -208,6 +266,53 @@ const AdminMemberships = () => {
           </button>
         </form>
       </Modal>
+
+
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        isOpen={deleteId !== null}
+        onClose={() => setDeleteId(null)}
+        title="Confirm Deletion"
+      >
+        <div className={styles.formGrid}>
+
+          <p style={{
+            color: "var(--muted)",
+            fontSize: 14,
+            lineHeight: 1.7,
+            margin: "4px 0 16px"
+          }}>
+            Are you sure you want to delete this membership category?
+            This action cannot be undone.
+          </p>
+
+          <div className={styles.actionsCell}>
+
+            <button
+              type="button"
+              className="btn btn-sm btn-outline"
+              onClick={() => setDeleteId(null)}
+            >
+              No, Cancel
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              onClick={() => handleDelete(deleteId)}
+            >
+              Yes, Delete
+            </button>
+
+          </div>
+        </div>
+      </Modal>
+
+
+
+
+
     </div>
   );
 };

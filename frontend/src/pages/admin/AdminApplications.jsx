@@ -80,7 +80,10 @@ const AdminApplications = () => {
         <div className={banner.type === "ok" ? styles.bannerOk : styles.bannerErr}>{banner.text}</div>
       )}
 
-      <section className={styles.panel}>
+      {/* <section className={styles.panel}> */}
+
+<section className={`${styles.panel} ${styles.applicationsPanel}`}>
+
         <div className={styles.toolbar}>
           <h2 style={{ margin: 0 }}>Applications Queue</h2>
           <select
@@ -148,7 +151,10 @@ const AdminApplications = () => {
         />
       </section>
 
-      <section className={styles.panel}>
+      {/* <section className={styles.panel}> */}
+
+<section className={`${styles.panel} ${styles.documentsPanel}`}>
+
         <h2>Pending Verification Documents</h2>
         <DataTable
           loading={docsLoading}

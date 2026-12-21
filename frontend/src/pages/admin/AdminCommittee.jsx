@@ -22,6 +22,9 @@ const AdminCommittee = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
+const [deleteId, setDeleteId] = useState(null);
+
+
   const [form, setForm] = useState(EMPTY_MEMBER);
   const [portraitFile, setPortraitFile] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -73,10 +76,44 @@ const AdminCommittee = () => {
     }
   };
 
-  const handleDelete = async (id) => {
+
+
+
+
+
+  // const handleDelete = async (id) => {
+  //   await adminService.deleteCommitteeMember(id);
+  //   refetch();
+  // };
+
+const handleDelete = async (id) => {
+  try {
     await adminService.deleteCommitteeMember(id);
+
+    // Close confirmation popup
+    setDeleteId(null);
+
+    setBanner({
+      type: "ok",
+      text: "Committee member deleted successfully.",
+    });
+
     refetch();
-  };
+  } catch (err) {
+    setBanner({
+      type: "err",
+      text: err.message || "Unable to delete committee member.",
+    });
+  }
+};
+
+
+
+
+
+
+
+
 
   return (
     <div>
@@ -94,7 +131,13 @@ const AdminCommittee = () => {
         <div className={banner.type === "ok" ? styles.bannerOk : styles.bannerErr}>{banner.text}</div>
       )}
 
-      <section className={styles.panel}>
+      {/* <section className={styles.panel}> */}
+
+<section className={`${styles.panel} ${styles.committeePanel}`}>
+
+
+
+
         <DataTable
           loading={loading}
           error={error}
@@ -104,17 +147,36 @@ const AdminCommittee = () => {
               key: "fullName",
               header: "Office Bearer",
               render: (m) => (
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <img
-                    src={resolveMediaUrl(m.portraitUrl, "/images/exec-1.svg")}
-                    alt={m.fullName}
-                    style={{ width: 38, height: 38, borderRadius: 6, objectFit: "cover" }}
-                  />
-                  <div>
-                    <strong>{m.fullName}</strong>
-                    <div style={{ fontSize: 12, color: "var(--muted)" }}>{m.shortBio}</div>
-                  </div>
-                </div>
+
+
+
+
+                // <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                //   <img
+                //     src={resolveMediaUrl(m.portraitUrl, "/images/exec-1.svg")}
+                //     alt={m.fullName}
+                //     style={{ width: 38, height: 38, borderRadius: 6, objectFit: "cover" }}
+                //   />
+                //   <div>
+                //     <strong>{m.fullName}</strong>
+                //     <div style={{ fontSize: 12, color: "var(--muted)" }}>{m.shortBio}</div>
+                //   </div>
+                // </div>
+
+<div className={styles.memberIdentity}>
+  <img
+    src={resolveMediaUrl(m.portraitUrl, "/images/exec-1.svg")}
+    alt={m.fullName}
+    className={styles.memberPhoto}
+  />
+
+  <div className={styles.memberInfo}>
+    <strong>{m.fullName}</strong>
+    <span>{m.shortBio}</span>
+  </div>
+</div>
+
+
               ),
             },
             { key: "designation", header: "Designation" },
@@ -136,9 +198,26 @@ const AdminCommittee = () => {
                   <button type="button" className="btn btn-sm btn-outline" onClick={() => openEdit(m)}>
                     Edit
                   </button>
-                  <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDelete(m._id)}>
+
+
+                  {/* <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDelete(m._id)}>
                     Delete
-                  </button>
+                  </button> */}
+
+<button
+  type="button"
+  className="btn btn-sm btn-danger"
+  onClick={() => setDeleteId(m._id)}
+>
+  Delete
+</button>
+
+
+
+
+
+
+
                 </div>
               ),
             },
@@ -216,6 +295,50 @@ const AdminCommittee = () => {
           </button>
         </form>
       </Modal>
+
+
+{/* Delete Confirmation Modal */}
+<Modal
+  isOpen={deleteId !== null}
+  onClose={() => setDeleteId(null)}
+  title="Confirm Deletion"
+>
+  <div className={styles.formGrid}>
+
+    <p
+      style={{
+        color: "var(--muted)",
+        fontSize: 14,
+        lineHeight: 1.7,
+        margin: "4px 0 16px",
+      }}
+    >
+      Are you sure you want to delete this committee member?
+      This action cannot be undone.
+    </p>
+
+    <div className={styles.actionsCell}>
+      <button
+        type="button"
+        className="btn btn-sm btn-outline"
+        onClick={() => setDeleteId(null)}
+      >
+        No, Cancel
+      </button>
+
+      <button
+        type="button"
+        className="btn btn-sm btn-danger"
+        onClick={() => handleDelete(deleteId)}
+      >
+        Yes, Delete
+      </button>
+    </div>
+
+  </div>
+</Modal>
+
+
     </div>
   );
 };

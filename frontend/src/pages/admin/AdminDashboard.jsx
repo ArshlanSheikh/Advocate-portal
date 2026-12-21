@@ -18,23 +18,61 @@ const AdminDashboard = () => {
   const upcomingEvents = data?.upcomingEvents || [];
 
   return (
-    <div>
-      <div className={styles.pageHeader}>
-        <div>
-          <h1>Administration Overview</h1>
-          <p>Live platform metrics, pending membership applications, fee receipts, and recent activity.</p>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Link to={PATHS.ADMIN_APPLICATIONS} className="btn btn-sm btn-primary">
-            Review Applications ({stats.pendingApplications ?? 0})
-          </Link>
-          <Link to={PATHS.ADMIN_EVENTS} className="btn btn-sm btn-outline">
-            Schedule Event
-          </Link>
-        </div>
-      </div>
+    // <div>
+    //   <div className={styles.pageHeader}>
+    //     <div>
+    //       <h1>Administration Overview</h1>
+    //       <p>Live platform metrics, pending membership applications, fee receipts, and recent activity.</p>
+    //     </div>
+    //     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+    //       <Link to={PATHS.ADMIN_APPLICATIONS} className="btn btn-sm btn-primary">
+    //         Review Applications ({stats.pendingApplications ?? 0})
+    //       </Link>
+    //       <Link to={PATHS.ADMIN_EVENTS} className="btn btn-sm btn-outline">
+    //         Schedule Event
+    //       </Link>
+    //     </div>
+    //   </div>
 
-      <div className={styles.kpiGrid}>
+
+<div>
+  <div className={styles.pageHeader}>
+    <div className={styles.pageHeaderContent}>
+      <span className={styles.pageEyebrow}>
+        ADMINISTRATION DASHBOARD
+      </span>
+
+      <h1>Administration Overview</h1>
+
+      <p>
+        Live platform metrics, pending membership applications,
+        fee receipts, and recent activity.
+      </p>
+    </div>
+
+    <div className={styles.pageHeaderActions}>
+      <Link
+        to={PATHS.ADMIN_APPLICATIONS}
+        className="btn btn-sm btn-primary"
+      >
+        Review Applications ({stats.pendingApplications ?? 0})
+      </Link>
+
+      <Link
+        to={PATHS.ADMIN_EVENTS}
+        className="btn btn-sm btn-outline"
+      >
+        Schedule Event
+      </Link>
+    </div>
+  </div>
+
+
+
+
+      
+
+      {/* <div className={styles.kpiGrid}>
         <div className={styles.kpiCard}>
           <span>Registered Members</span>
           <strong>{stats.totalMembers ?? 0}</strong>
@@ -59,7 +97,50 @@ const AdminDashboard = () => {
           <span>Verified Transactions</span>
           <strong>{stats.totalPaymentsCount ?? 0}</strong>
         </div>
-      </div>
+      </div> */}
+
+
+<div className={styles.kpiGrid}>
+  <div className={styles.kpiCard}>
+    <span className={styles.kpiLabel}>Registered Members</span>
+    <strong>{stats.totalMembers ?? 0}</strong>
+    <span className={styles.kpiSubtitle}>Total registered users</span>
+  </div>
+
+  <div className={styles.kpiCard}>
+    <span className={styles.kpiLabel}>Active Memberships</span>
+    <strong>{stats.activeMemberships ?? 0}</strong>
+    <span className={styles.kpiSubtitle}>Currently active members</span>
+  </div>
+
+  <div className={styles.kpiCard}>
+    <span className={styles.kpiLabel}>Pending Applications</span>
+    <strong>{stats.pendingApplications ?? 0}</strong>
+    <span className={styles.kpiSubtitle}>Awaiting review</span>
+  </div>
+
+  <div className={styles.kpiCard}>
+    <span className={styles.kpiLabel}>Expired Memberships</span>
+    <strong>{stats.expiredMemberships ?? 0}</strong>
+    <span className={styles.kpiSubtitle}>Memberships expired</span>
+  </div>
+
+  <div className={styles.kpiCard}>
+    <span className={styles.kpiLabel}>Verified Fee Revenue</span>
+    <strong>{formatCurrency(stats.totalPaymentsAmount ?? 0)}</strong>
+    <span className={styles.kpiSubtitle}>Total verified payments</span>
+  </div>
+
+  <div className={styles.kpiCard}>
+    <span className={styles.kpiLabel}>Verified Transactions</span>
+    <strong>{stats.totalPaymentsCount ?? 0}</strong>
+    <span className={styles.kpiSubtitle}>Successfully verified</span>
+  </div>
+</div>
+
+
+
+
 
       <div className={styles.rowTwo}>
         <section className={styles.panel}>
@@ -95,6 +176,10 @@ const AdminDashboard = () => {
             </div>
           )}
         </section>
+
+
+
+        
 
         <section className={styles.panel}>
           <h2>Upcoming Events</h2>

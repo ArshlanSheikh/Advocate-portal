@@ -64,11 +64,23 @@ const AdminPayments = () => {
         <div className={banner.type === "ok" ? styles.bannerOk : styles.bannerErr}>{banner.text}</div>
       )}
 
-      <section className={styles.panel}>
-        <div className={styles.toolbar}>
-          <input
+      {/* <section className={styles.panel}>
+        <div className={styles.toolbar}> */}
+
+
+<section className={`${styles.panel} ${styles.paymentsPanel}`}>
+  <div className={`${styles.toolbar} ${styles.paymentsToolbar}`}>
+
+
+          {/* <input
             className="field"
+            type="search" */}
+
+
+                <input
+            className={`field ${styles.paymentsSearch}`}
             type="search"
+
             style={{ maxWidth: 320 }}
             placeholder="Search order ID or receipt no..."
             value={search}
@@ -77,8 +89,14 @@ const AdminPayments = () => {
               setPage(1);
             }}
           />
-          <select
-            className="field"
+          {/* <select
+            className="field" */}
+
+
+<select
+  className={`field ${styles.paymentsFilter}`}
+
+
             style={{ width: 190 }}
             value={statusFilter}
             onChange={(e) => {
