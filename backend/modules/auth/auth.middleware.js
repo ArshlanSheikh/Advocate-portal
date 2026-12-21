@@ -130,3 +130,28 @@ export const requirePermission = (requiredPermission) => (req, res, next) => {
 
   next();
 };
+
+export const requireRole = (...allowedRoles) => {
+  const flatRoles = allowedRoles.flat();
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required",
+        data: null,
+        error: "UNAUTHORIZED",
+      });
+    }
+
+    if (!flatRoles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: "Your role is not authorized to access this resource",
+        data: null,
+        error: "FORBIDDEN",
+      });
+    }
+
+    return next();
+  };
+};

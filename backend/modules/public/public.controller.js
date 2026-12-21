@@ -1,5 +1,5 @@
 import CommitteeMember from "../committee/committee.model.js";
-import MemberProfile from "../members/member.model.js";
+import MemberProfile from "../users/userProfile.model.js";
 import GalleryItem from "../gallery/gallery.model.js";
 import Event from "../events/event.model.js";
 import User, { MEMBER_PORTAL_ROLES } from "../users/user.model.js";

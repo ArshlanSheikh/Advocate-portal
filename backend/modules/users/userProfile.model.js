@@ -119,8 +119,6 @@ memberProfileSchema.pre("save", function computeCompletion(next) {
   next();
 });
 
-memberProfileSchema.index({ "publicVisibility.showInDirectory": 1, verificationStatus: 1, fullName: 1 });
-
 const MemberProfile = mongoose.model("MemberProfile", memberProfileSchema);
 
 export default MemberProfile;

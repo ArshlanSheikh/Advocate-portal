@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { MembershipCategory, MembershipApplication, Membership } from "./membership.model.js";
-import MemberProfile from "../members/member.model.js";
+import MemberProfile from "../users/userProfile.model.js";
 import Notification from "../notifications/notification.model.js";
 import { AuditLog } from "../admin/admin.model.js";
 

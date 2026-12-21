@@ -2,8 +2,8 @@ import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User, { ADMIN_PORTAL_ROLES, MEMBER_PORTAL_ROLES } from "../users/user.model.js";
-import MemberProfile from "../members/member.model.js";
-import { RefreshToken, PasswordResetToken } from "./auth.model.js";
+import MemberProfile from "../users/userProfile.model.js";
+import { RefreshToken, PasswordResetToken, OtpToken } from "./auth.model.js";
 import { resolvePermissions } from "./auth.middleware.js";
 
 const REFRESH_COOKIE_NAME = "bar_refresh_token";
@@ -134,7 +134,9 @@ const register = async (req, res, next) => {
         : undefined,
       stateBarCouncil: incoming.stateBarCouncil
         ? String(incoming.stateBarCouncil).trim()
-        : "State Bar Council",
+        : assignedRole === "ADVOCATE"
+          ? "State Bar Council"
+          : "",
       verificationStatus: "incomplete",
     });
 
@@ -452,6 +454,181 @@ const getMe = async (req, res) => {
   });
 };
 
+const requestOtp = async (req, res, next) => {
+  try {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const purpose = ["email_verification", "login_verification", "password_reset"].includes(req.body?.purpose)
+      ? req.body.purpose
+      : "email_verification";
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Email is required",
+        data: null,
+        error: ["email"],
+      });
+    }
+
+    const user = await User.findOne({ email });
+    let devOtp = null;
+
+    if (user && user.accountStatus === "active") {
+      await OtpToken.updateMany(
+        { userId: user._id, purpose, usedAt: null },
+        { $set: { usedAt: new Date() } }
+      );
+      const rawOtp = String(crypto.randomInt(100000, 999999));
+      await OtpToken.create({
+        userId: user._id,
+        purpose,
+        otpHash: hashToken(`${user._id.toString()}:${purpose}:${rawOtp}`),
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      });
+      if (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
+        devOtp = rawOtp;
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "If an eligible account exists, a verification OTP has been issued.",
+      data: devOtp ? { devOtp, purpose } : null,
+      error: null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const verifyOtp = async (req, res, next) => {
+  try {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const otp = String(req.body?.otp || "").trim();
+    const purpose = ["email_verification", "login_verification", "password_reset"].includes(req.body?.purpose)
+      ? req.body.purpose
+      : "email_verification";
+
+    if (!email || !otp) {
+      return res.status(400).json({
+        success: false,
+        message: "Email and OTP are required",
+        data: null,
+        error: ["email", "otp"],
+      });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired OTP",
+        data: null,
+        error: "INVALID_OTP",
+      });
+    }
+
+    const otpDoc = await OtpToken.findOne({
+      userId: user._id,
+      purpose,
+      usedAt: null,
+      expiresAt: { $gt: new Date() },
+    }).sort({ createdAt: -1 });
+
+    if (!otpDoc || otpDoc.attempts >= 5) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired OTP",
+        data: null,
+        error: "INVALID_OTP",
+      });
+    }
+
+    const expectedHash = hashToken(`${user._id.toString()}:${purpose}:${otp}`);
+    if (otpDoc.otpHash !== expectedHash) {
+      otpDoc.attempts += 1;
+      await otpDoc.save();
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired OTP",
+        data: null,
+        error: "INVALID_OTP",
+      });
+    }
+
+    otpDoc.usedAt = new Date();
+    await otpDoc.save();
+
+    if (purpose === "email_verification" && !user.isEmailVerified) {
+      user.isEmailVerified = true;
+      await user.save();
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "OTP verified successfully",
+      data: {
+        verified: true,
+        purpose,
+        isEmailVerified: user.isEmailVerified,
+      },
+      error: null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getActiveSessions = async (req, res, next) => {
+  try {
+    const sessions = await RefreshToken.find({
+      userId: req.user.id,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    })
+      .select("_id userAgent ipAddress createdAt expiresAt")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      message: "Active sessions retrieved",
+      data: { sessions },
+      error: null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const revokeSession = async (req, res, next) => {
+  try {
+    const session = await RefreshToken.findOneAndUpdate(
+      { _id: req.params.sessionId, userId: req.user.id, revokedAt: null },
+      { $set: { revokedAt: new Date() } },
+      { new: true }
+    );
+
+    if (!session) {
+      return res.status(404).json({
+        success: false,
+        message: "Active session not found",
+        data: null,
+        error: "NOT_FOUND",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Session revoked successfully",
+      data: { sessionId: session._id.toString() },
+      error: null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export {
   register,
   login,
@@ -461,4 +638,8 @@ export {
   forgotPassword,
   resetPassword,
   getMe,
+  requestOtp,
+  verifyOtp,
+  getActiveSessions,
+  revokeSession,
 };

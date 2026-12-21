@@ -2,7 +2,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import connectDB from "./config/db.js";
 import User from "./modules/users/user.model.js";
-import MemberProfile from "./modules/members/member.model.js";
+import MemberProfile from "./modules/users/userProfile.model.js";
 import { MembershipCategory, Membership } from "./modules/memberships/membership.model.js";
 import CommitteeMember from "./modules/committee/committee.model.js";
 import GalleryItem from "./modules/gallery/gallery.model.js";

@@ -451,4 +451,65 @@ describe("Bar Association Management System API & RBAC Suite", () => {
       store.destroy();
     }
   });
+
+  it("Centralized User Module serves shared profile, directory & admin routes across eligible roles", async () => {
+    defaultRateLimitStore.clear();
+
+    const dirRes = await request(app).get("/api/v1/users/directory");
+    assert.equal(dirRes.status, 200);
+    assert.equal(dirRes.body.success, true);
+
+    const clerkLogin = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email: "clerk@districtbarassociation.org", password: "Member@12345" });
+    assert.equal(clerkLogin.status, 200);
+    const clerkToken = clerkLogin.body.data.accessToken;
+
+    // Shared /users/me/profile works for Clerk without forcing Advocate Bar Enrollment ID
+    const sharedClerkUpdate = await request(app)
+      .put("/api/v1/users/me/profile")
+      .set("Authorization", `Bearer ${clerkToken}`)
+      .send({ fullName: "Ramesh Kumar Tiwari", courtAffiliation: "Civil Court Block B" });
+    assert.equal(sharedClerkUpdate.status, 200);
+
+    // Admin profile moderation route under centralized /users/admin works
+    const adminProfiles = await request(app)
+      .get("/api/v1/users/admin/profiles")
+      .set("Authorization", `Bearer ${adminToken}`);
+    assert.equal(adminProfiles.status, 200);
+    assert.ok(Array.isArray(adminProfiles.body.data.profiles));
+  });
+
+  it("Centralized Auth Module supports OTP verification and session management", async () => {
+    defaultRateLimitStore.clear();
+
+    const otpReq = await request(app)
+      .post("/api/v1/auth/otp/request")
+      .send({ email: "clerk@districtbarassociation.org", purpose: "email_verification" });
+    assert.equal(otpReq.status, 200);
+    assert.ok(otpReq.body.data.devOtp);
+
+    const otpVerify = await request(app)
+      .post("/api/v1/auth/otp/verify")
+      .send({
+        email: "clerk@districtbarassociation.org",
+        otp: otpReq.body.data.devOtp,
+        purpose: "email_verification",
+      });
+    assert.equal(otpVerify.status, 200);
+    assert.equal(otpVerify.body.data.verified, true);
+    assert.equal(otpVerify.body.data.isEmailVerified, true);
+
+    const sessionsRes = await request(app)
+      .get("/api/v1/auth/sessions")
+      .set("Authorization", `Bearer ${memberToken}`);
+    assert.equal(sessionsRes.status, 200);
+    assert.ok(sessionsRes.body.data.sessions.length >= 1);
+
+    const sessionId = sessionsRes.body.data.sessions[0]._id;
+    const revokeRes = await request(app)
+      .delete(`/api/v1/auth/sessions/${sessionId}`)
+      .set("Authorization", `Bearer ${memberToken}`);
+    assert.equal(revokeRes.status, 200);
+  });
 });
