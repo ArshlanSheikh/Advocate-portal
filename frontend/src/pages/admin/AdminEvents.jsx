@@ -22,6 +22,10 @@ const AdminEvents = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
+
+const [deleteId, setDeleteId] = useState(null);
+
+
   const [form, setForm] = useState(EMPTY_EVENT);
   const [banner, setBanner] = useState({ type: "", text: "" });
 
@@ -62,10 +66,36 @@ const AdminEvents = () => {
     }
   };
 
-  const handleDelete = async (id) => {
+  // const handleDelete = async (id) => {
+  //   await adminService.deleteEvent(id);
+  //   refetch();
+  // };
+
+const handleDelete = async (id) => {
+  try {
     await adminService.deleteEvent(id);
+
+    setBanner({
+      type: "ok",
+      text: "Event deleted successfully.",
+    });
+
+    setDeleteId(null);
     refetch();
-  };
+  } catch (err) {
+    setBanner({
+      type: "err",
+      text: err.message || "Unable to delete event.",
+    });
+  }
+};
+
+
+
+
+
+
+
 
   return (
     <div>
@@ -83,40 +113,147 @@ const AdminEvents = () => {
         <div className={banner.type === "ok" ? styles.bannerOk : styles.bannerErr}>{banner.text}</div>
       )}
 
+    
       <section className={styles.panel}>
+
+
+
+
         <DataTable
           loading={loading}
           error={error}
           rows={events}
-          columns={[
-            { key: "title", header: "Event", render: (e) => <strong>{e.title}</strong> },
-            { key: "category", header: "Type" },
-            { key: "eventDate", header: "Date", render: (e) => formatDate(e.eventDate) },
-            { key: "venue", header: "Venue" },
-            {
-              key: "status",
-              header: "Status",
-              render: (e) => (
-                <span className={`status-pill status-pill--${getStatusVariant(e.status)}`}>
-                  {e.status}
-                </span>
-              ),
-            },
-            {
-              key: "actions",
-              header: "Actions",
-              render: (e) => (
-                <div className={styles.actionsCell}>
-                  <button type="button" className="btn btn-sm btn-outline" onClick={() => openEdit(e)}>
-                    Edit
-                  </button>
-                  <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDelete(e._id)}>
-                    Delete
-                  </button>
-                </div>
-              ),
-            },
-          ]}
+          
+          
+          
+          
+
+
+          // columns={[
+          // { key: "title", header: "Event", render: (e) => <strong>{e.title}</strong> },
+          //   { key: "category", header: "Type" },
+          //   { key: "eventDate", header: "Date", render: (e) => formatDate(e.eventDate) },
+          //   { key: "venue", header: "Venue" },
+          //   {
+          //     key: "status",
+          //     header: "Status",
+          //     render: (e) => (
+          //       <span className={`status-pill status-pill--${getStatusVariant(e.status)}`}>
+          //         {e.status}
+          //       </span>
+          //     ),
+          //   },
+          //   {
+          //     key: "actions",
+          //     header: "Actions",
+          //     render: (e) => (
+          //       <div className={styles.actionsCell}>
+          //         <button type="button" className="btn btn-sm btn-outline" onClick={() => openEdit(e)}>
+          //           Edit
+          //         </button>
+          //         <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDelete(e._id)}>
+          //           Delete
+          //         </button>
+          //       </div>
+          //     ),
+          //   },
+          // ]}
+
+
+columns={[
+  {
+    key: "title",
+    header: "Event",
+    render: (e) => (
+      <div className={styles.eventInfo}>
+        <strong className={styles.eventTitle}>{e.title}</strong>
+       
+      </div>
+    ),
+  },
+  {
+    key: "category",
+    header: "Type",
+    render: (e) => (
+      <span className={styles.eventCategory}>
+        {e.category}
+      </span>
+    ),
+  },
+  {
+    key: "eventDate",
+    header: "Date",
+    render: (e) => (
+      <span className={styles.eventDate}>
+        {formatDate(e.eventDate)}
+      </span>
+    ),
+  },
+  {
+    key: "venue",
+    header: "Venue",
+    render: (e) => (
+      <span className={styles.eventVenue}>
+        {e.venue || "Venue not specified"}
+      </span>
+    ),
+  },
+  {
+    key: "status",
+    header: "Status",
+    render: (e) => (
+      <span className={`status-pill status-pill--${getStatusVariant(e.status)}`}>
+        {e.status}
+      </span>
+    ),
+  },
+  {
+    key: "actions",
+    header: "Actions",
+    render: (e) => (
+      <div className={styles.actionsCell}>
+        <button
+          type="button"
+          className="btn btn-sm btn-outline"
+          onClick={() => openEdit(e)}
+        >
+          Edit
+        </button>
+
+
+
+        {/* <button
+          type="button"
+          className="btn btn-sm btn-danger"
+          onClick={() => handleDelete(e._id)}
+        >
+          Delete
+        </button> */}
+
+
+
+<button
+  type="button"
+  className="btn btn-sm btn-danger"
+  onClick={() => setDeleteId(e._id)}
+>
+  Delete
+</button>
+
+
+
+
+
+
+
+
+      </div>
+    ),
+  },
+]}
+
+
+
         />
       </section>
 
@@ -188,6 +325,51 @@ const AdminEvents = () => {
           </button>
         </form>
       </Modal>
+
+
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        isOpen={deleteId !== null}
+        onClose={() => setDeleteId(null)}
+        title="Confirm Deletion"
+      >
+        <div className={styles.formGrid}>
+          <p
+            style={{
+              color: "var(--muted)",
+              fontSize: 14,
+              lineHeight: 1.7,
+              margin: "4px 0 16px",
+            }}
+          >
+            Are you sure you want to delete this event?
+            This action cannot be undone.
+          </p>
+
+          <div className={styles.actionsCell}>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline"
+              onClick={() => setDeleteId(null)}
+            >
+              No, Cancel
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              onClick={() => handleDelete(deleteId)}
+            >
+              Yes, Delete
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+
+
+
     </div>
   );
 };

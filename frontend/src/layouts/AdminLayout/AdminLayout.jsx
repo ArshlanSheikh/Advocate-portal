@@ -58,7 +58,7 @@ const AdminLayout = () => {
       </aside>
 
       <div className={styles.mainArea}>
-        <header className={styles.topbar}>
+        {/* <header className={styles.topbar}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <button type="button" className={styles.menuToggle} onClick={() => setOpen(true)} aria-label="Menu">
               &#9776;
@@ -69,7 +69,47 @@ const AdminLayout = () => {
             <span>{user?.fullName}</span>
             <span className="status-pill status-pill--warning">{user?.role?.replace("_", " ")}</span>
           </div>
-        </header>
+        </header> */}
+
+
+
+
+<header className={styles.topbar}>
+  <div className={styles.headerBrand}>
+    <button
+      type="button"
+      className={styles.menuToggle}
+      onClick={() => setOpen(true)}
+      aria-label="Menu"
+    >
+      &#9776;
+    </button>
+
+    <div className={styles.brandInfo}>
+      <strong>Bar Registry</strong>
+      <span>Administration Portal</span>
+    </div>
+  </div>
+
+  <div className={styles.userMeta}>
+    <div className={styles.userAvatar}>
+      <span>
+        {user?.fullName?.charAt(0)?.toUpperCase() || "A"}
+      </span>
+    </div>
+
+    <div className={styles.userDetails}>
+      <strong>{user?.fullName}</strong>
+      <span>{user?.role?.replace("_", " ")}</span>
+    </div>
+  </div>
+</header>
+
+
+
+
+
+
 
         <div className={styles.content}>
           <Outlet />

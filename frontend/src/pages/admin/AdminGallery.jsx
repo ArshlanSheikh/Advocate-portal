@@ -21,6 +21,10 @@ const AdminGallery = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
+const [deleteId, setDeleteId] = useState(null);
+
+
+
   const [form, setForm] = useState(EMPTY_GALLERY);
   const [imageFile, setImageFile] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -71,10 +75,36 @@ const AdminGallery = () => {
     }
   };
 
-  const handleDelete = async (id) => {
+
+  // const handleDelete = async (id) => {
+  //   await adminService.deleteGalleryItem(id);
+  //   refetch();
+  // };
+
+
+const handleDelete = async (id) => {
+  try {
     await adminService.deleteGalleryItem(id);
+
+    setBanner({ type: "ok", text: "Gallery photograph deleted." });
+
+    setDeleteId(null); // Close confirmation popup after deletion
     refetch();
-  };
+  } catch (err) {
+    setBanner({
+      type: "err",
+      text: err.message || "Unable to delete photograph.",
+    });
+  }
+};
+
+
+
+
+
+
+
+
 
   return (
     <div>
@@ -98,23 +128,61 @@ const AdminGallery = () => {
           error={error}
           rows={items}
           columns={[
-            {
-              key: "title",
-              header: "Photograph",
-              render: (g) => (
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <img
-                    src={resolveMediaUrl(g.imageUrl, "/images/bar-ceremony.jpg")}
-                    alt={g.title}
-                    style={{ width: 52, height: 38, borderRadius: 6, objectFit: "cover" }}
-                  />
-                  <div>
-                    <strong>{g.title}</strong>
-                    <div style={{ fontSize: 12, color: "var(--muted)" }}>{g.caption}</div>
-                  </div>
-                </div>
-              ),
-            },
+
+
+
+
+            // {
+            //   key: "title",
+            //   header: "Photograph",
+            //   render: (g) => (
+            //     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            //       <img
+            //         src={resolveMediaUrl(g.imageUrl, "/images/bar-ceremony.jpg")}
+            //         alt={g.title}
+            //         style={{ width: 52, height: 38, borderRadius: 6, objectFit: "cover" }}
+            //       />
+            //       <div>
+            //         <strong>{g.title}</strong>
+            //         <div style={{ fontSize: 12, color: "var(--muted)" }}>{g.caption}</div>
+            //       </div>
+            //     </div>
+            //   ),
+            // },
+
+
+{
+  key: "title",
+  header: "Photograph",
+  render: (g) => (
+    <div className={styles.galleryPhotoCell}>
+      <img
+        src={resolveMediaUrl(g.imageUrl, "/images/bar-ceremony.jpg")}
+        alt={g.title}
+        className={styles.galleryThumbnail}
+      />
+
+      <div className={styles.galleryPhotoInfo}>
+        <strong className={styles.galleryPhotoTitle}>
+          {g.title}
+        </strong>
+{/* 
+        <span className={styles.galleryPhotoCaption}>
+          {g.caption || "No caption added"}
+        </span> */}
+
+
+
+        <span className={styles.galleryCategory}>
+          {g.category}
+        </span>
+      </div>
+    </div>
+  ),
+},
+
+
+
             { key: "category", header: "Album" },
             { key: "collageSpanHint", header: "Collage Slot" },
             {
@@ -125,9 +193,25 @@ const AdminGallery = () => {
                   <button type="button" className="btn btn-sm btn-outline" onClick={() => openEdit(g)}>
                     Edit
                   </button>
-                  <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDelete(g._id)}>
+
+
+
+                  {/* <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDelete(g._id)}>
                     Delete
-                  </button>
+                  </button> */}
+
+
+<button
+  type="button"
+  className="btn btn-sm btn-danger"
+  onClick={() => setDeleteId(g._id)}
+>
+  Delete
+</button>
+
+
+
+
                 </div>
               ),
             },
@@ -189,6 +273,48 @@ const AdminGallery = () => {
           </button>
         </form>
       </Modal>
+
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        isOpen={deleteId !== null}
+        onClose={() => setDeleteId(null)}
+        title="Confirm Deletion"
+      >
+        <div className={styles.formGrid}>
+          <p
+            style={{
+              color: "var(--muted)",
+              fontSize: 14,
+              lineHeight: 1.7,
+              margin: "4px 0 16px",
+            }}
+          >
+            Are you sure you want to delete this gallery photograph?
+            This action cannot be undone.
+          </p>
+
+          <div className={styles.actionsCell}>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline"
+              onClick={() => setDeleteId(null)}
+            >
+              No, Cancel
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              onClick={() => handleDelete(deleteId)}
+            >
+              Yes, Delete
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+
     </div>
   );
 };

@@ -19,21 +19,53 @@ const AdminUsers = () => {
   const [banner, setBanner] = useState({ type: "", text: "" });
   const debouncedSearch = useDebounce(search, 350);
 
-  const { data, loading, error, refetch } = useFetch(
+  const { data, setData, loading, error, refetch } = useFetch(
     (signal) =>
       adminService.getUsers({ search: debouncedSearch, role: roleFilter, page, limit: 12 }, signal),
     [debouncedSearch, roleFilter, page]
   );
 
-  const handleStatusChange = async (userId, accountStatus) => {
-    try {
-      await adminService.updateUserStatus(userId, { accountStatus });
-      setBanner({ type: "ok", text: `Account status updated to ${accountStatus}.` });
-      refetch();
-    } catch (err) {
-      setBanner({ type: "err", text: err.message || "Status update failed." });
-    }
-  };
+  // const handleStatusChange = async (userId, accountStatus) => {
+  //   try {
+  //     await adminService.updateUserStatus(userId, { accountStatus });
+  //     setBanner({ type: "ok", text: `Account status updated to ${accountStatus}.` });
+  //     refetch();
+  //   } catch (err) {
+  //     setBanner({ type: "err", text: err.message || "Status update failed." });
+  //   }
+  // };
+
+
+
+const handleStatusChange = async (userId, accountStatus) => {
+  try {
+    await adminService.updateUserStatus(userId, { accountStatus });
+
+    // Update only the changed user's status
+    setData((prev) => ({
+      ...prev,
+      users: prev.users.map((user) =>
+        user._id === userId
+          ? { ...user, accountStatus }
+          : user
+      ),
+    }));
+
+    setBanner({
+      type: "ok",
+      text: `Account status updated to ${accountStatus}.`,
+    });
+
+  } catch (err) {
+    setBanner({
+      type: "err",
+      text: err.message || "Status update failed.",
+    });
+  }
+};
+
+
+
 
   const handleRoleChange = async (userId, role) => {
     try {
@@ -60,7 +92,11 @@ const AdminUsers = () => {
         <div className={banner.type === "ok" ? styles.bannerOk : styles.bannerErr}>{banner.text}</div>
       )}
 
-      <section className={styles.panel}>
+      {/* <section className={styles.panel}> */}
+
+<section className={`${styles.panel} ${styles.usersPanel}`}>
+
+
         <div className={styles.toolbar}>
           <input
             className="field"
