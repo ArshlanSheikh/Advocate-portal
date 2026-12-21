@@ -4,7 +4,7 @@ import { PATHS } from "../../../constants/paths.js";
 import { useAuth } from "../../../hooks/useAuth.js";
 import styles from "../AuthPages.module.css";
 
-const AdminLogin = () => {
+const AdminLogin = ({ onClose, onSwitch }) => {
   const { adminLogin } = useAuth();
   const navigate = useNavigate();
 
@@ -30,9 +30,10 @@ const AdminLogin = () => {
     <div className={styles.adminAuthPage}>
       <div className={styles.authCard}>
         <span className="kicker">Authorized Administration Console</span>
-        <h1>Bar Secretariat Admin Login</h1>
+       <h1 id="auth-modal-title">Bar Secretariat Admin Login</h1>
         <p className={styles.subtitle}>
-          Restricted to Super Admins, Administrators, and Authorized Committee Staff. All actions are audited.
+          Restricted to Super Admins, Administrators, and Authorized Committee
+          Staff. All actions are audited.
         </p>
 
         <form className={styles.form} onSubmit={handleSubmit}>
@@ -46,7 +47,9 @@ const AdminLogin = () => {
               required
               autoComplete="email"
               value={form.email}
-              onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, email: e.target.value }))
+              }
             />
           </div>
           <div className={styles.fieldGroup}>
@@ -58,18 +61,39 @@ const AdminLogin = () => {
               required
               autoComplete="current-password"
               value={form.password}
-              onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, password: e.target.value }))
+              }
             />
           </div>
 
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={submitting}
+          >
             {submitting ? "Verifying Credentials..." : "Access Admin Dashboard"}
           </button>
         </form>
 
         <div className={styles.linksRow}>
-          <Link to={PATHS.HOME}>&larr; Public Website</Link>
-          <Link to={PATHS.LOGIN}>Member Sign In</Link>
+          <Link to={PATHS.HOME} onClick={onClose}>
+            ← Public Website
+          </Link>
+
+          {onSwitch ? (
+            <a
+              href={PATHS.LOGIN}
+              onClick={(e) => {
+                e.preventDefault();
+                onSwitch("member");
+              }}
+            >
+              Member Sign In
+            </a>
+          ) : (
+            <Link to={PATHS.LOGIN}>Member Sign In</Link>
+          )}
         </div>
       </div>
     </div>

@@ -37,12 +37,12 @@ const HeroSlider = ({ config = HERO_CONFIG }) => {
         <div className={styles.copy}>
           <h1>{config.heading}</h1>
           <div className={styles.ctas}>
-            <Link className={styles.ctaPrimary} to={config.ctaPrimary.to}>
+            {/* <Link className={styles.ctaPrimary} to={config.ctaPrimary.to}>
               {config.ctaPrimary.label}
             </Link>
             <Link className={styles.ctaSecondary} to={config.ctaSecondary.to}>
               {config.ctaSecondary.label}
-            </Link>
+            </Link> */}
           </div>
         </div>
       </div>

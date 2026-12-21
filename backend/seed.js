@@ -234,6 +234,7 @@ export const seedDatabase = async () => {
   if ((await GalleryItem.countDocuments()) === 0) {
     await GalleryItem.insertMany([
       { title: "Annual Oath & Senior Counsel Felicitation", category: "ceremony", imageUrl: "/images/bar-ceremony.jpg", caption: "Award Ceremony", collageSpanHint: "c-1", displayOrder: 1 },
+      // { title: "Annual Oath & Senior Counsel Felicitation", category: "ceremony", imageUrl: "/images/herobg.jpg", caption: "Award Ceremony", collageSpanHint: "c-1", displayOrder: 1 },
       { title: "CLE Constitutional Lecture", category: "seminar", imageUrl: "/images/legal-seminar.jpg", caption: "Seminar", collageSpanHint: "c-2", displayOrder: 2 },
       { title: "Central Bar Law Library", category: "precinct", imageUrl: "/images/law-library.jpg", caption: "Library", collageSpanHint: "c-3", displayOrder: 3 },
       { title: "Free Legal Aid Camp", category: "outreach", imageUrl: "/images/legal-aid-camp.jpg", caption: "Outreach", collageSpanHint: "c-4", displayOrder: 4 },
