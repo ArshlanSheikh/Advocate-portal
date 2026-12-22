@@ -12,7 +12,7 @@ const committeeMemberSchema = new mongoose.Schema(
     isCurrentTenure: { type: Boolean, default: true, index: true },
     portraitUrl: { type: String, default: "" },
     shortBio: { type: String, default: "", trim: true },
-    linkedMemberProfileId: { type: mongoose.Schema.Types.ObjectId, ref: "MemberProfile", default: null },
+    linkedUserProfileId: { type: mongoose.Schema.Types.ObjectId, ref: "UserProfile", default: null },
     displayOrder: { type: Number, default: 1, index: true },
     isActive: { type: Boolean, default: true },
   },

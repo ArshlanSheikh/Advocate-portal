@@ -2,17 +2,17 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { PATHS } from "../../constants/paths.js";
 import { useFetch } from "../../hooks/useFetch.js";
-import { memberService } from "../../services/memberService.js";
+import { userService } from "../../services/userService.js";
 import { publicService } from "../../services/publicService.js";
 import Loader from "../../components/common/Loader/Loader.jsx";
 import EmptyState from "../../components/common/EmptyState/EmptyState.jsx";
 import { formatCurrency, formatDate, getStatusVariant } from "../../utils/formatters.js";
-import styles from "./MemberPages.module.css";
+import styles from "./UserPages.module.css";
 
 const MemberMembership = () => {
-  const { data, loading, error, refetch } = useFetch((signal) => memberService.getMembership(signal), []);
+  const { data, loading, error, refetch } = useFetch((signal) => userService.getMembership(signal), []);
   const { data: catData } = useFetch((signal) => publicService.getMembershipCategories(signal), []);
-  const { data: docData } = useFetch((signal) => memberService.getDocuments(signal), []);
+  const { data: docData } = useFetch((signal) => userService.getDocuments(signal), []);
 
   const categories = catData?.categories || [];
   const documents = docData?.documents || [];
@@ -28,7 +28,7 @@ const MemberMembership = () => {
     setSubmitting(true);
     setBanner({ type: "", text: "" });
     try {
-      await memberService.submitApplication({
+      await userService.submitApplication({
         categoryId: categoryId || categories[0]?._id,
         supportingDocumentIds: documents.map((d) => d._id),
         declarationAccepted,
@@ -61,7 +61,7 @@ const MemberMembership = () => {
           <h1>My Membership &amp; Applications</h1>
           <p>View your Bar Association ID, membership validity, or apply for a membership category.</p>
         </div>
-        <Link to={PATHS.MEMBER_PAYMENTS} className="btn btn-sm btn-outline">
+        <Link to={PATHS.USER_PAYMENTS} className="btn btn-sm btn-outline">
           Go to Payments &rarr;
         </Link>
       </div>
@@ -108,7 +108,7 @@ const MemberMembership = () => {
           {hasPendingApp ? (
             <div className={styles.bannerOk} style={{ marginBottom: 0 }}>
               You have an active application under review. You can complete fee settlement in the{" "}
-              <Link to={PATHS.MEMBER_PAYMENTS} style={{ textDecoration: "underline" }}>
+              <Link to={PATHS.USER_PAYMENTS} style={{ textDecoration: "underline" }}>
                 Payments Portal
               </Link>
               .

@@ -1,11 +1,11 @@
 import { apiRequest, getAccessToken } from "./api.js";
 
-export const memberService = {
-  getDashboard: (signal) => apiRequest("/members/me/dashboard", { signal }),
-  getProfile: (signal) => apiRequest("/members/me/profile", { signal }),
-  updateProfile: (body) => apiRequest("/members/me/profile", { method: "PUT", body }),
+export const userService = {
+  getDashboard: (signal) => apiRequest("/users/me/dashboard", { signal }),
+  getProfile: (signal) => apiRequest("/users/me/profile", { signal }),
+  updateProfile: (body) => apiRequest("/users/me/profile", { method: "PUT", body }),
   uploadPhoto: (formData) =>
-    apiRequest("/members/me/photo", { method: "PATCH", body: formData, isFormData: true }),
+    apiRequest("/users/me/photo", { method: "PATCH", body: formData, isFormData: true }),
 
   getMembership: (signal) => apiRequest("/memberships/me", { signal }),
   submitApplication: (body) => apiRequest("/memberships/applications", { method: "POST", body }),

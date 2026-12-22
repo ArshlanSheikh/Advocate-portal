@@ -1,4 +1,4 @@
-import User, { MEMBER_PORTAL_ROLES } from "../users/user.model.js";
+import User, { USER_PORTAL_ROLES } from "../users/user.model.js";
 import { Membership, MembershipApplication } from "../memberships/membership.model.js";
 import Payment from "../payments/payment.model.js";
 import Event from "../events/event.model.js";
@@ -7,7 +7,7 @@ import { AuditLog, SiteSetting } from "./admin.model.js";
 const getAdminOverview = async (_req, res, next) => {
   try {
     const [
-      totalMembers,
+      totalUsers,
       activeMemberships,
       pendingApplications,
       expiredMemberships,
@@ -16,7 +16,7 @@ const getAdminOverview = async (_req, res, next) => {
       latestRegistrations,
       upcomingEvents,
     ] = await Promise.all([
-      User.countDocuments({ role: { $in: MEMBER_PORTAL_ROLES } }),
+      User.countDocuments({ role: { $in: USER_PORTAL_ROLES } }),
       Membership.countDocuments({ status: "active" }),
       MembershipApplication.countDocuments({ status: { $in: ["submitted", "under_review", "payment_pending"] } }),
       Membership.countDocuments({ status: "expired" }),
@@ -25,7 +25,7 @@ const getAdminOverview = async (_req, res, next) => {
         { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } },
       ]),
       Payment.countDocuments({ status: { $in: ["created", "pending"] } }),
-      User.find({ role: { $in: MEMBER_PORTAL_ROLES } }).sort({ createdAt: -1 }).limit(5).select("fullName email accountStatus createdAt").lean(),
+      User.find({ role: { $in: USER_PORTAL_ROLES } }).sort({ createdAt: -1 }).limit(5).select("fullName email role accountStatus createdAt").lean(),
       Event.find({ status: "published", eventDate: { $gte: new Date() } }).sort({ eventDate: 1 }).limit(5).lean(),
     ]);
 
@@ -36,7 +36,7 @@ const getAdminOverview = async (_req, res, next) => {
       message: "Admin overview metrics retrieved",
       data: {
         stats: {
-          totalMembers,
+          totalUsers,
           activeMemberships,
           pendingApplications,
           expiredMemberships,

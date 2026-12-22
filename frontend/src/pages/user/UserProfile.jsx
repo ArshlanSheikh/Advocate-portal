@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react";
+import { ROLES, ROLE_LABELS } from "../../constants/roles.js";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useFetch } from "../../hooks/useFetch.js";
-import { memberService } from "../../services/memberService.js";
+import { userService } from "../../services/userService.js";
 import Loader from "../../components/common/Loader/Loader.jsx";
 import EmptyState from "../../components/common/EmptyState/EmptyState.jsx";
 import { getStatusVariant, resolveMediaUrl } from "../../utils/formatters.js";
-import styles from "./MemberPages.module.css";
+import styles from "./UserPages.module.css";
 
 const PRACTICE_OPTIONS = ["Constitutional", "Civil", "Criminal", "Corporate", "Taxation", "Family", "Arbitration"];
+const DESIGNATION_OPTIONS = ["Advocate", "Senior Advocate", "Clerk", "Typist", "Stamp Vendor", "Other"];
 
-const MemberProfile = () => {
-  const { setUser } = useAuth();
-  const { data, loading, error, refetch } = useFetch((signal) => memberService.getProfile(signal), []);
+const UserProfile = () => {
+  const { user, setUser } = useAuth();
+  const isAdvocate = !user?.role || user.role === ROLES.ADVOCATE;
+  const { data, loading, error, refetch } = useFetch((signal) => userService.getProfile(signal), []);
 
   const [form, setForm] = useState({
     fullName: "",
@@ -77,11 +80,11 @@ const MemberProfile = () => {
     setSaving(true);
     setBanner({ type: "", text: "" });
     try {
-      const updated = await memberService.updateProfile(form);
+      const updated = await userService.updateProfile(form);
       if (updated?.profile?.fullName) {
         setUser((prev) => (prev ? { ...prev, fullName: updated.profile.fullName } : prev));
       }
-      setBanner({ type: "ok", text: "Member profile updated successfully." });
+      setBanner({ type: "ok", text: "User profile updated successfully." });
       refetch();
     } catch (err) {
       setBanner({ type: "err", text: err.message || "Unable to update profile." });
@@ -98,7 +101,7 @@ const MemberProfile = () => {
     try {
       const fd = new FormData();
       fd.append("photo", file);
-      await memberService.uploadPhoto(fd);
+      await userService.uploadPhoto(fd);
       setBanner({ type: "ok", text: "Profile photograph updated." });
       refetch();
     } catch (err) {
@@ -118,8 +121,8 @@ const MemberProfile = () => {
     <div>
       <div className={styles.pageHeader}>
         <div>
-          <h1>My Profile &amp; Bar Enrollment</h1>
-          <p>Maintain accurate State Bar Council credentials and control what appears in the Public Directory.</p>
+          <h1>My User Profile ({ROLE_LABELS[user?.role] || "User"})</h1>
+          <p>Maintain accurate credentials and control what appears in the Public User Directory.</p>
         </div>
         <span className={`status-pill status-pill--${getStatusVariant(profile?.verificationStatus)}`}>
           Verification: {profile?.verificationStatus || "incomplete"}
@@ -138,7 +141,7 @@ const MemberProfile = () => {
             style={{ width: 82, height: 82, borderRadius: 12, objectFit: "cover", border: "1px solid var(--line)" }}
           />
           <div>
-            <h2 style={{ marginBottom: 6 }}>Advocate Portrait</h2>
+            <h2 style={{ marginBottom: 6 }}>Profile Portrait</h2>
             <label className="btn btn-sm btn-outline" style={{ cursor: "pointer" }}>
               {uploadingPhoto ? "Uploading..." : "Upload Portrait Photo (JPG/PNG)"}
               <input
@@ -183,15 +186,16 @@ const MemberProfile = () => {
                 value={form.professionalDesignation}
                 onChange={(e) => setForm((p) => ({ ...p, professionalDesignation: e.target.value }))}
               >
-                <option value="Advocate">Advocate</option>
-                <option value="Senior Advocate">Senior Advocate</option>
+                {DESIGNATION_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
               </select>
             </div>
             <div className={styles.labelGroup}>
-              <label>Bar Enrollment Number *</label>
+              <label>Bar Enrollment Number {isAdvocate ? "*" : ""}</label>
               <input
                 className="field"
-                required
+                required={isAdvocate}
                 placeholder="e.g. MP/2049/2018"
                 value={form.enrollmentNumber}
                 onChange={(e) => setForm((p) => ({ ...p, enrollmentNumber: e.target.value }))}
@@ -201,10 +205,10 @@ const MemberProfile = () => {
 
           <div className={styles.rowTwo}>
             <div className={styles.labelGroup}>
-              <label>State Bar Council *</label>
+              <label>State Bar Council {isAdvocate ? "*" : ""}</label>
               <input
                 className="field"
-                required
+                required={isAdvocate}
                 value={form.stateBarCouncil}
                 onChange={(e) => setForm((p) => ({ ...p, stateBarCouncil: e.target.value }))}
               />
@@ -326,7 +330,7 @@ const MemberProfile = () => {
                 }))
               }
             />
-            List my verified profile in the Public Advocate Directory
+            List my verified profile in the Public User Directory
           </label>
           <label className={styles.checkboxRow}>
             <input
@@ -379,4 +383,4 @@ const MemberProfile = () => {
   );
 };
 
-export default MemberProfile;
+export default UserProfile;

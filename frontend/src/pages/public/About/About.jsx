@@ -9,18 +9,27 @@ import styles from "../PublicPages.module.css";
 
 const About = () => {
   const { data, loading } = useFetch((signal) => publicService.getAbout(signal), []);
-  const settings = data?.settings || FALLBACK_HOMEPAGE.settings;
+  const associationName = data?.associationName || FALLBACK_HOMEPAGE.settings.associationName;
   const president = data?.president || FALLBACK_HOMEPAGE.committee.president;
+  const objectives =
+    Array.isArray(data?.objectives) && data.objectives.length > 0
+      ? data.objectives
+      : [
+          "Maintain cordial, dignified Bar-Bench coordination and courtroom standards.",
+          "Promote continuing legal education on statutory reforms and digital e-Courts workflows.",
+          "Deliver transparent welfare, insurance, and chamber support for all enrolled users.",
+          "Expand pro-bono legal aid outreach for economically vulnerable litigants.",
+        ];
 
   return (
     <div>
       <section className={styles.heroBanner}>
         <div className="wrap">
           <span className="kicker">Institutional Charter &amp; Heritage</span>
-          <h1>About {settings.associationName}</h1>
+          <h1>About {associationName}</h1>
           <p>
-            Dedicated to upholding constitutional ethics, advancing legal scholarship, and protecting the
-            dignity and welfare of practicing advocates since 1986.
+            {data?.introduction ||
+              `Dedicated to upholding constitutional ethics, advancing legal scholarship, and protecting the dignity and welfare of legal practitioners since ${data?.establishedYear || 1986}.`}
           </p>
         </div>
       </section>
@@ -37,23 +46,17 @@ const About = () => {
                   Built by the Bar, For Justice
                 </h2>
                 <p>
-                  Founded in 1986 alongside the expansion of the District &amp; Sessions Court Complex, the{" "}
-                  {settings.associationName} serves as the recognized collective voice of legal practitioners
-                  before the District Judiciary, Tribunals, and High Court Circuit Benches.
+                  {data?.history ||
+                    `Founded in ${data?.establishedYear || 1986} alongside the expansion of the District & Sessions Court Complex, ${associationName} serves legal practitioners before the District Judiciary, Tribunals, and Circuit Benches.`}
                 </p>
-                <p>
-                  Over four decades, the Association has built one of the region&apos;s finest Bar Libraries,
-                  digitized chamber allotment registers, established a medical and benevolent fund for advocates,
-                  and pioneered citizen legal literacy clinics with the District Legal Services Authority.
-                </p>
+                {data?.mission && <p>{data.mission}</p>}
                 <h3 style={{ fontFamily: "var(--font-serif)", color: "var(--navy)", marginTop: 20 }}>
                   Core Objectives
                 </h3>
                 <ul className={styles.benefitList}>
-                  <li>Maintain cordial, dignified Bar-Bench coordination and courtroom standards.</li>
-                  <li>Promote continuing legal education on statutory reforms and digital e-Courts workflows.</li>
-                  <li>Deliver transparent welfare, insurance, and chamber support for all enrolled members.</li>
-                  <li>Expand pro-bono legal aid outreach for economically vulnerable litigants.</li>
+                  {objectives.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
                 </ul>
               </article>
 
@@ -84,8 +87,8 @@ const About = () => {
                         color: "var(--ink)",
                       }}
                     >
-                      &ldquo;Our digital portal brings complete transparency to Bar circulars, membership rolls,
-                      fee receipts, and welfare disbursements—strengthening trust among every member of our Bar.&rdquo;
+                      &ldquo;{data?.presidentMessage ||
+                        "Our digital portal brings complete transparency to Bar circulars, user rolls, fee receipts, and welfare disbursements—strengthening trust across every designation in our Bar."}&rdquo;
                     </blockquote>
                   </article>
                 )}
@@ -96,8 +99,8 @@ const About = () => {
                     Vision Statement
                   </h3>
                   <p style={{ margin: "0 0 12px" }}>
-                    To cultivate an independent, technologically fluent, and ethically anchored Bar capable of
-                    serving justice efficiently in a digital judicial ecosystem.
+                    {data?.vision ||
+                      "To cultivate an independent, technologically fluent, and ethically anchored Bar capable of serving justice efficiently in a digital judicial ecosystem."}
                   </p>
                   <Link to={PATHS.COMMITTEE} className="btn btn-primary btn-sm">
                     Meet Governing Committee &rarr;

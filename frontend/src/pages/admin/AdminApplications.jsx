@@ -3,7 +3,7 @@ import { useAuth } from "../../hooks/useAuth.js";
 import { hasPermission } from "../../constants/roles.js";
 import { useFetch } from "../../hooks/useFetch.js";
 import { adminService } from "../../services/adminService.js";
-import { memberService } from "../../services/memberService.js";
+import { userService } from "../../services/userService.js";
 import DataTable from "../../components/admin/DataTable/DataTable.jsx";
 import Modal from "../../components/common/Modal/Modal.jsx";
 import { formatDate, getStatusVariant } from "../../utils/formatters.js";
@@ -57,8 +57,8 @@ const AdminApplications = () => {
   const handleVerifyDoc = async (docId, status) => {
     try {
       await adminService.verifyDocument(docId, {
-        status,
-        remarks: status === "rejected" ? "Document unclear or invalid" : "Verified by Secretariat",
+        verificationStatus: status,
+        rejectionReason: status === "rejected" ? "Document unclear or invalid" : "",
       });
       setBanner({ type: "ok", text: `Document marked ${status}.` });
       refetchDocs();
@@ -181,7 +181,7 @@ const AdminApplications = () => {
                   <button
                     type="button"
                     className="btn btn-sm btn-outline"
-                    onClick={() => memberService.openDocumentDownload(r._id, r.originalName)}
+                    onClick={() => userService.openDocumentDownload(r._id, r.originalName)}
                   >
                     Inspect File
                   </button>
@@ -190,7 +190,7 @@ const AdminApplications = () => {
                       <button
                         type="button"
                         className="btn btn-sm btn-primary"
-                        onClick={() => handleVerifyDoc(r._id, "verified")}
+                        onClick={() => handleVerifyDoc(r._id, "approved")}
                       >
                         Verify
                       </button>

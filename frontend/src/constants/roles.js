@@ -8,7 +8,7 @@ export const ROLES = {
 };
 
 export const ADMIN_ROLES = [ROLES.ADMIN, ROLES.SUPER_ADMIN];
-export const MEMBER_ROLES = [
+export const USER_PORTAL_ROLES = [
   ROLES.ADVOCATE,
   ROLES.CLERK,
   ROLES.TYPIST,

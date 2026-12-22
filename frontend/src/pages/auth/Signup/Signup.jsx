@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PATHS } from "../../../constants/paths.js";
+import { ROLES, USER_PORTAL_ROLES, ROLE_LABELS } from "../../../constants/roles.js";
 import { useAuth } from "../../../hooks/useAuth.js";
 import styles from "../AuthPages.module.css";
 
@@ -12,6 +13,7 @@ const Signup = () => {
     fullName: "",
     email: "",
     mobile: "",
+    role: ROLES.ADVOCATE,
     enrollmentNumber: "",
     stateBarCouncil: "State Bar Council",
     password: "",
@@ -38,11 +40,12 @@ const Signup = () => {
         fullName: form.fullName,
         email: form.email,
         mobile: form.mobile,
-        enrollmentNumber: form.enrollmentNumber,
-        stateBarCouncil: form.stateBarCouncil,
+        role: form.role,
+        enrollmentNumber: form.role === ROLES.ADVOCATE ? form.enrollmentNumber : "",
+        stateBarCouncil: form.role === ROLES.ADVOCATE ? form.stateBarCouncil : "",
         password: form.password,
       });
-      navigate(PATHS.MEMBER_PROFILE, { replace: true });
+      navigate(PATHS.USER_PROFILE, { replace: true });
     } catch (err) {
       setError(err.message || "Unable to complete registration.");
     } finally {
@@ -53,16 +56,31 @@ const Signup = () => {
   return (
     <div className={styles.authPage}>
       <div className={styles.authCard} style={{ width: "min(520px, 100%)" }}>
-        <span className="kicker">New Advocate Enrollment</span>
-        <h1>Register Bar Account</h1>
+        <span className="kicker">User Registration</span>
+        <h1>Create User Account</h1>
         <p className={styles.subtitle}>
-          Create your advocate account to complete your Bar profile, upload your Sanad, and apply for membership.
+          Register as an Advocate, Clerk, Typist, or Stamp Vendor to manage your profile and access portal services.
         </p>
 
         <form className={styles.form} onSubmit={handleSubmit}>
           {error && <div className={styles.errorBox}>{error}</div>}
           <div className={styles.fieldGroup}>
-            <label htmlFor="reg-name">Full Name (as per Bar Council Roll)</label>
+            <label htmlFor="reg-role">Designation / Role</label>
+            <select
+              id="reg-role"
+              className="field"
+              value={form.role}
+              onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}
+            >
+              {USER_PORTAL_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r] || r}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className={styles.fieldGroup}>
+            <label htmlFor="reg-name">Full Name</label>
             <input
               id="reg-name"
               className="field"
@@ -98,27 +116,29 @@ const Signup = () => {
             </div>
           </div>
 
-          <div className={styles.twoColRow}>
-            <div className={styles.fieldGroup}>
-              <label htmlFor="reg-enroll">Enrollment Number</label>
-              <input
-                id="reg-enroll"
-                className="field"
-                placeholder="e.g. MP/1234/2020"
-                value={form.enrollmentNumber}
-                onChange={(e) => setForm((p) => ({ ...p, enrollmentNumber: e.target.value }))}
-              />
+          {form.role === ROLES.ADVOCATE && (
+            <div className={styles.twoColRow}>
+              <div className={styles.fieldGroup}>
+                <label htmlFor="reg-enroll">Enrollment Number</label>
+                <input
+                  id="reg-enroll"
+                  className="field"
+                  placeholder="e.g. MP/1234/2020"
+                  value={form.enrollmentNumber}
+                  onChange={(e) => setForm((p) => ({ ...p, enrollmentNumber: e.target.value }))}
+                />
+              </div>
+              <div className={styles.fieldGroup}>
+                <label htmlFor="reg-council">State Bar Council</label>
+                <input
+                  id="reg-council"
+                  className="field"
+                  value={form.stateBarCouncil}
+                  onChange={(e) => setForm((p) => ({ ...p, stateBarCouncil: e.target.value }))}
+                />
+              </div>
             </div>
-            <div className={styles.fieldGroup}>
-              <label htmlFor="reg-council">State Bar Council</label>
-              <input
-                id="reg-council"
-                className="field"
-                value={form.stateBarCouncil}
-                onChange={(e) => setForm((p) => ({ ...p, stateBarCouncil: e.target.value }))}
-              />
-            </div>
-          </div>
+          )}
 
           <div className={styles.twoColRow}>
             <div className={styles.fieldGroup}>

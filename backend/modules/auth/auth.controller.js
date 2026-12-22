@@ -1,8 +1,8 @@
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import User, { ADMIN_PORTAL_ROLES, MEMBER_PORTAL_ROLES } from "../users/user.model.js";
-import MemberProfile from "../users/userProfile.model.js";
+import User, { ADMIN_PORTAL_ROLES, USER_PORTAL_ROLES } from "../users/user.model.js";
+import UserProfile from "../users/userProfile.model.js";
 import { RefreshToken, PasswordResetToken, OtpToken } from "./auth.model.js";
 import { resolvePermissions } from "./auth.middleware.js";
 
@@ -111,11 +111,18 @@ const register = async (req, res, next) => {
 
     const passwordHash = await bcrypt.hash(String(incoming.password), 12);
 
-    // Allow only non-privileged member portal roles on public registration — never ADMIN/SUPER_ADMIN
+    // Allow only non-privileged user portal roles on public registration — never ADMIN/SUPER_ADMIN
     const requestedRole = String(incoming.role || "").trim().toUpperCase();
-    const assignedRole = MEMBER_PORTAL_ROLES.includes(requestedRole)
+    const assignedRole = USER_PORTAL_ROLES.includes(requestedRole)
       ? requestedRole
       : "ADVOCATE";
+
+    const DEFAULT_DESIGNATION = {
+      ADVOCATE: "Advocate",
+      CLERK: "Clerk",
+      TYPIST: "Typist",
+      STAMP_VENDOR: "Stamp Vendor",
+    };
 
     const user = await User.create({
       fullName: String(incoming.fullName).trim(),
@@ -126,9 +133,10 @@ const register = async (req, res, next) => {
       accountStatus: "active",
     });
 
-    await MemberProfile.create({
+    await UserProfile.create({
       userId: user._id,
       fullName: user.fullName,
+      professionalDesignation: DEFAULT_DESIGNATION[assignedRole] || "Other",
       enrollmentNumber: incoming.enrollmentNumber
         ? String(incoming.enrollmentNumber).trim().toUpperCase()
         : undefined,

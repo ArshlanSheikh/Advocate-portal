@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useFetch } from "../../hooks/useFetch.js";
-import { memberService } from "../../services/memberService.js";
+import { userService } from "../../services/userService.js";
 import Loader from "../../components/common/Loader/Loader.jsx";
 import EmptyState from "../../components/common/EmptyState/EmptyState.jsx";
 import { formatDate, getStatusVariant } from "../../utils/formatters.js";
-import styles from "./MemberPages.module.css";
+import styles from "./UserPages.module.css";
 
 const DOC_TYPES = [
   { value: "enrollment_certificate", label: "State Bar Council Enrollment Certificate (Sanad)" },
@@ -14,7 +14,7 @@ const DOC_TYPES = [
 ];
 
 const MemberDocuments = () => {
-  const { data, loading, error, refetch } = useFetch((signal) => memberService.getDocuments(signal), []);
+  const { data, loading, error, refetch } = useFetch((signal) => userService.getDocuments(signal), []);
   const [documentType, setDocumentType] = useState("enrollment_certificate");
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -29,7 +29,7 @@ const MemberDocuments = () => {
       const fd = new FormData();
       fd.append("documentType", documentType);
       fd.append("file", file);
-      await memberService.uploadDocument(fd);
+      await userService.uploadDocument(fd);
       setBanner({ type: "ok", text: "Document uploaded privately for Secretariat verification." });
       setFile(null);
       refetch();
@@ -42,7 +42,7 @@ const MemberDocuments = () => {
 
   const handleDelete = async (docId) => {
     try {
-      await memberService.deleteDocument(docId);
+      await userService.deleteDocument(docId);
       refetch();
     } catch (err) {
       setBanner({ type: "err", text: err.message || "Unable to remove document." });
@@ -135,7 +135,7 @@ const MemberDocuments = () => {
                       <button
                         type="button"
                         className="btn btn-sm btn-outline"
-                        onClick={() => memberService.openDocumentDownload(doc._id, doc.originalName)}
+                        onClick={() => userService.openDocumentDownload(doc._id, doc.originalName)}
                       >
                         Download
                       </button>

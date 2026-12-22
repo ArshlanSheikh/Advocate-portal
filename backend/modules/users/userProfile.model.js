@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-const memberProfileSchema = new mongoose.Schema(
+const userProfileSchema = new mongoose.Schema(
   {
     userId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -30,7 +30,7 @@ const memberProfileSchema = new mongoose.Schema(
     },
     professionalDesignation: {
       type: String,
-      enum: ["Advocate", "Senior Advocate"],
+      enum: ["Advocate", "Senior Advocate", "Clerk", "Typist", "Stamp Vendor", "Other"],
       default: "Advocate",
     },
     enrollmentNumber: {
@@ -51,7 +51,7 @@ const memberProfileSchema = new mongoose.Schema(
     },
     stateBarCouncil: {
       type: String,
-      default: "State Bar Council",
+      default: "",
       trim: true,
     },
     courtAffiliation: {
@@ -100,15 +100,14 @@ const memberProfileSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-memberProfileSchema.pre("save", function computeCompletion(next) {
+userProfileSchema.pre("save", function computeCompletion(next) {
   const checks = [
     Boolean(this.fullName),
     Boolean(this.profilePhotoUrl),
-    Boolean(this.enrollmentNumber),
-    Boolean(this.stateBarCouncil),
+    Boolean(this.enrollmentNumber || this.professionalDesignation),
     Boolean(this.courtAffiliation),
     Boolean(this.chamberAddress),
-    Array.isArray(this.practiceAreas) && this.practiceAreas.length > 0,
+    Boolean(this.bio || (Array.isArray(this.practiceAreas) && this.practiceAreas.length > 0)),
     Boolean(this.address?.city),
   ];
   const score = Math.round((checks.filter(Boolean).length / checks.length) * 100);
@@ -119,6 +118,6 @@ memberProfileSchema.pre("save", function computeCompletion(next) {
   next();
 });
 
-const MemberProfile = mongoose.model("MemberProfile", memberProfileSchema);
+const UserProfile = mongoose.model("UserProfile", userProfileSchema);
 
-export default MemberProfile;
+export default UserProfile;

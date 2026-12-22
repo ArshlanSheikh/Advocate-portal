@@ -2,7 +2,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import connectDB from "./config/db.js";
 import User from "./modules/users/user.model.js";
-import MemberProfile from "./modules/users/userProfile.model.js";
+import UserProfile from "./modules/users/userProfile.model.js";
 import { MembershipCategory, Membership } from "./modules/memberships/membership.model.js";
 import CommitteeMember from "./modules/committee/committee.model.js";
 import GalleryItem from "./modules/gallery/gallery.model.js";
@@ -73,6 +73,8 @@ export const seedDatabase = async () => {
       mobile: "+91-755-248-9102",
       passwordPlain: "Member@12345",
       role: "CLERK",
+      designation: "Clerk",
+      chamberAddress: "Filing Counter 3, Block I",
     },
     {
       fullName: "Court Precinct Typist",
@@ -80,6 +82,8 @@ export const seedDatabase = async () => {
       mobile: "+91-755-248-9103",
       passwordPlain: "Member@12345",
       role: "TYPIST",
+      designation: "Typist",
+      chamberAddress: "Typist Booth 12, Court Courtyard",
     },
     {
       fullName: "Authorized Stamp Vendor",
@@ -87,6 +91,8 @@ export const seedDatabase = async () => {
       mobile: "+91-755-248-9104",
       passwordPlain: "Member@12345",
       role: "STAMP_VENDOR",
+      designation: "Stamp Vendor",
+      chamberAddress: "Stamp Stall 4, Main Gate",
     },
   ];
 
@@ -102,6 +108,17 @@ export const seedDatabase = async () => {
         role: acc.role,
         accountStatus: "active",
         isEmailVerified: true,
+      });
+    }
+    if (acc.designation && !(await UserProfile.exists({ userId: existing._id }))) {
+      await UserProfile.create({
+        userId: existing._id,
+        fullName: acc.fullName,
+        professionalDesignation: acc.designation,
+        courtAffiliation: "District & Sessions Court",
+        chamberAddress: acc.chamberAddress || "",
+        publicVisibility: { showInDirectory: true, showPhone: true, showEmail: true, showChamber: true },
+        verificationStatus: "verified",
       });
     }
     if (acc.role === "SUPER_ADMIN") {
@@ -200,7 +217,7 @@ export const seedDatabase = async () => {
         isEmailVerified: true,
       });
 
-      await MemberProfile.create({
+      await UserProfile.create({
         userId: user._id,
         fullName: adv.fullName,
         profilePhotoUrl: adv.photo,

@@ -2,10 +2,13 @@ import { apiRequest } from "./api.js";
 
 export const adminService = {
   getOverview: (signal) => apiRequest("/admin/overview", { signal }),
-  getUsers: (params, signal) => apiRequest("/users", { params, signal }),
-  getUserById: (id, signal) => apiRequest(`/users/${id}`, { signal }),
-  updateUserStatus: (id, body) => apiRequest(`/users/${id}/status`, { method: "PATCH", body }),
-  updateUserRole: (id, body) => apiRequest(`/users/${id}/role`, { method: "PATCH", body }),
+  getUsers: (params, signal) => apiRequest("/users/admin", { params, signal }),
+  getPendingUsers: (params, signal) => apiRequest("/users/admin/pending", { params, signal }),
+  getUserById: (id, signal) => apiRequest(`/users/admin/${id}`, { signal }),
+  approveUser: (id) => apiRequest(`/users/admin/${id}/approve`, { method: "PATCH" }),
+  rejectUser: (id, body) => apiRequest(`/users/admin/${id}/reject`, { method: "PATCH", body }),
+  updateUserStatus: (id, body) => apiRequest(`/users/admin/${id}/status`, { method: "PATCH", body }),
+  updateUserRole: (id, body) => apiRequest(`/users/admin/${id}/role`, { method: "PATCH", body }),
 
   getApplications: (params, signal) => apiRequest("/memberships/admin/applications", { params, signal }),
   reviewApplication: (id, body) =>
@@ -29,9 +32,9 @@ export const adminService = {
     apiRequest(`/committee/${id}`, { method: "PUT", body, isFormData }),
   deleteCommitteeMember: (id) => apiRequest(`/committee/${id}`, { method: "DELETE" }),
 
-  getAllProfiles: (params, signal) => apiRequest("/members/admin/all", { params, signal }),
+  getAllProfiles: (params, signal) => apiRequest("/users/admin/profiles", { params, signal }),
   updateDirectoryStatus: (id, body) =>
-    apiRequest(`/members/admin/${id}/directory-status`, { method: "PATCH", body }),
+    apiRequest(`/users/admin/profiles/${id}/directory-status`, { method: "PATCH", body }),
 
   getAllGallery: (signal) => apiRequest("/gallery/admin/all", { signal }),
   createGalleryItem: (body, isFormData = false) =>

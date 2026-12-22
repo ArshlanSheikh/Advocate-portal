@@ -10,7 +10,7 @@ export const USER_ROLES = [
 ];
 
 export const ADMIN_PORTAL_ROLES = ["SUPER_ADMIN", "ADMIN"];
-export const MEMBER_PORTAL_ROLES = ["ADVOCATE", "CLERK", "TYPIST", "STAMP_VENDOR"];
+export const USER_PORTAL_ROLES = ["ADVOCATE", "CLERK", "TYPIST", "STAMP_VENDOR"];
 
 const userSchema = new mongoose.Schema(
   {
@@ -50,9 +50,25 @@ const userSchema = new mongoose.Schema(
     },
     accountStatus: {
       type: String,
-      enum: ["pending_verification", "active", "suspended", "deactivated"],
+      enum: ["pending_verification", "active", "rejected", "suspended", "deactivated"],
       default: "active",
       index: true,
+    },
+    approvalMetadata: {
+      reviewedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null,
+      },
+      reviewedAt: {
+        type: Date,
+        default: null,
+      },
+      rejectionReason: {
+        type: String,
+        default: "",
+        trim: true,
+      },
     },
     isEmailVerified: {
       type: Boolean,

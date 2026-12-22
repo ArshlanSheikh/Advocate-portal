@@ -31,13 +31,13 @@ export const FALLBACK_HOMEPAGE = {
       { _id: "c9", fullName: "Adv. Nandini Rao", designation: "Executive Member", portraitUrl: "/images/exec-4.svg", shortBio: "Convenor, e-Courts Helpdesk" },
     ],
   },
-  featuredMembers: [
-    { _id: "m1", fullName: "Sr. Adv. Rajendra Prasad Verma", enrollmentNumber: "MP/0412/1994", practiceAreas: ["Constitutional"], profilePhotoUrl: "/images/president-portrait.jpg", chamberAddress: "Chamber 108, Block I" },
-    { _id: "m2", fullName: "Adv. Meenakshi Deshmukh", enrollmentNumber: "MP/1182/2002", practiceAreas: ["Civil"], profilePhotoUrl: "/images/vice-president-portrait.jpg", chamberAddress: "Chamber 214, Block I" },
-    { _id: "m3", fullName: "Adv. Siddharth Nair", enrollmentNumber: "MP/2049/2008", practiceAreas: ["Criminal"], profilePhotoUrl: "/images/secretary-portrait.jpg", chamberAddress: "Chamber 305, Block II" },
-    { _id: "m4", fullName: "Adv. Kavita Subramanian", enrollmentNumber: "MP/1834/2007", practiceAreas: ["Corporate"], profilePhotoUrl: "/images/treasurer-portrait.jpg", chamberAddress: "Chamber 119, Block I" },
-    { _id: "m5", fullName: "Adv. Farhan Qureshi", enrollmentNumber: "MP/3110/2012", practiceAreas: ["Civil"], profilePhotoUrl: "/images/joint-secretary-portrait.jpg", chamberAddress: "Chamber 412, Block II" },
-    { _id: "m6", fullName: "Adv. Ananya Chatterjee", enrollmentNumber: "MP/2745/2011", practiceAreas: ["Constitutional"], profilePhotoUrl: "/images/exec-2.svg", chamberAddress: "Chamber 204, Annex" },
+  featuredUsers: [
+    { _id: "m1", role: "ADVOCATE", fullName: "Sr. Adv. Rajendra Prasad Verma", enrollmentNumber: "MP/0412/1994", practiceAreas: ["Constitutional"], profilePhotoUrl: "/images/president-portrait.jpg", chamberAddress: "Chamber 108, Block I" },
+    { _id: "m2", role: "ADVOCATE", fullName: "Adv. Meenakshi Deshmukh", enrollmentNumber: "MP/1182/2002", practiceAreas: ["Civil"], profilePhotoUrl: "/images/vice-president-portrait.jpg", chamberAddress: "Chamber 214, Block I" },
+    { _id: "m3", role: "ADVOCATE", fullName: "Adv. Siddharth Nair", enrollmentNumber: "MP/2049/2008", practiceAreas: ["Criminal"], profilePhotoUrl: "/images/secretary-portrait.jpg", chamberAddress: "Chamber 305, Block II" },
+    { _id: "m4", role: "ADVOCATE", fullName: "Adv. Kavita Subramanian", enrollmentNumber: "MP/1834/2007", practiceAreas: ["Corporate"], profilePhotoUrl: "/images/treasurer-portrait.jpg", chamberAddress: "Chamber 119, Block I" },
+    { _id: "m5", role: "ADVOCATE", fullName: "Adv. Farhan Qureshi", enrollmentNumber: "MP/3110/2012", practiceAreas: ["Civil"], profilePhotoUrl: "/images/joint-secretary-portrait.jpg", chamberAddress: "Chamber 412, Block II" },
+    { _id: "m6", role: "ADVOCATE", fullName: "Adv. Ananya Chatterjee", enrollmentNumber: "MP/2745/2011", practiceAreas: ["Constitutional"], profilePhotoUrl: "/images/exec-2.svg", chamberAddress: "Chamber 204, Annex" },
   ],
   gallery: [
     { _id: "g1", title: "Annual Oath & Senior Counsel Felicitation", caption: "Award Ceremony", imageUrl: "/images/bar-ceremony.jpg", collageSpanHint: "c-1" },
@@ -54,5 +54,5 @@ export const FALLBACK_HOMEPAGE = {
     { _id: "e2", title: "CLE Legal Awareness Seminar", eventDate: "2027-01-09", venue: "Court Auditorium", description: "Professional learning session on e-Filing 3.0 and digital evidence admissibility." },
     { _id: "e3", title: "Advocate Welfare Programme", eventDate: "2027-01-18", venue: "Bar Welfare Wing", description: "Member health screening and Group Medical Insurance enrollment helpdesk." },
   ],
-  stats: { registeredAdvocates: 1850, yearsOfService: 40, committeeCount: 15 },
+  stats: { registeredUsers: 1850, yearsOfService: 40, committeeCount: 15 },
 };

@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
 import { PATHS } from "../../constants/paths.js";
+import { ROLE_LABELS } from "../../constants/roles.js";
 import styles from "../DashboardLayout.module.css";
 
-const MemberLayout = () => {
+const UserLayout = () => {
   const [open, setOpen] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -21,17 +22,17 @@ const MemberLayout = () => {
       {open && <div className={styles.drawerMask} onClick={() => setOpen(false)} />}
       <aside className={`${styles.sidebar} ${open ? styles.sidebarOpen : ""}`}>
         <div className={styles.brandBox}>
-          <span>Member Portal</span>
+          <span>User Portal</span>
           <strong>District Bar Association</strong>
         </div>
 
         <nav className={styles.navList} onClick={() => setOpen(false)}>
-          <NavLink to={PATHS.MEMBER_DASHBOARD} className={linkClass}>Dashboard Overview</NavLink>
-          <NavLink to={PATHS.MEMBER_PROFILE} className={linkClass}>My Profile</NavLink>
-          <NavLink to={PATHS.MEMBER_MEMBERSHIP} className={linkClass}>My Membership</NavLink>
-          <NavLink to={PATHS.MEMBER_PAYMENTS} className={linkClass}>Payments &amp; Receipts</NavLink>
-          <NavLink to={PATHS.MEMBER_DOCUMENTS} className={linkClass}>My Documents</NavLink>
-          <NavLink to={PATHS.MEMBER_NOTIFICATIONS} className={linkClass}>Notifications</NavLink>
+          <NavLink to={PATHS.USER_DASHBOARD} className={linkClass}>Dashboard Overview</NavLink>
+          <NavLink to={PATHS.USER_PROFILE} className={linkClass}>My Profile</NavLink>
+          <NavLink to={PATHS.USER_MEMBERSHIP} className={linkClass}>My Membership</NavLink>
+          <NavLink to={PATHS.USER_PAYMENTS} className={linkClass}>Payments &amp; Receipts</NavLink>
+          <NavLink to={PATHS.USER_DOCUMENTS} className={linkClass}>My Documents</NavLink>
+          <NavLink to={PATHS.USER_NOTIFICATIONS} className={linkClass}>Notifications</NavLink>
         </nav>
 
         <div className={styles.sidebarFoot}>
@@ -46,11 +47,13 @@ const MemberLayout = () => {
             <button type="button" className={styles.menuToggle} onClick={() => setOpen(true)} aria-label="Menu">
               &#9776;
             </button>
-            <strong style={{ color: "var(--navy)" }}>Advocate Member Workspace</strong>
+            <strong style={{ color: "var(--navy)" }}>User Workspace</strong>
           </div>
           <div className={styles.userMeta}>
             <span>{user?.fullName}</span>
-            <span className="status-pill status-pill--success">Member</span>
+            <span className="status-pill status-pill--success">
+              {ROLE_LABELS[user?.role] || user?.role || "User"}
+            </span>
           </div>
         </header>
 
@@ -62,4 +65,4 @@ const MemberLayout = () => {
   );
 };
 
-export default MemberLayout;
+export default UserLayout;

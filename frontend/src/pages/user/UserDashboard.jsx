@@ -2,21 +2,22 @@ import { Link } from "react-router-dom";
 import { PATHS } from "../../constants/paths.js";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useFetch } from "../../hooks/useFetch.js";
-import { memberService } from "../../services/memberService.js";
+import { userService } from "../../services/userService.js";
 import Loader from "../../components/common/Loader/Loader.jsx";
 import EmptyState from "../../components/common/EmptyState/EmptyState.jsx";
 import { formatDate, getStatusVariant } from "../../utils/formatters.js";
 import { STATIC_NOTICES } from "../../data/staticNotices.js";
-import styles from "./MemberPages.module.css";
+import styles from "./UserPages.module.css";
 
-const MemberDashboard = () => {
+const UserDashboard = () => {
   const { user } = useAuth();
-  const { data, loading, error } = useFetch((signal) => memberService.getDashboard(signal), []);
+  const { data, loading, error } = useFetch((signal) => userService.getDashboard(signal), []);
 
-  if (loading) return <Loader label="Loading member dashboard..." />;
+  if (loading) return <Loader label="Loading user dashboard..." />;
   if (error) return <EmptyState title="Unable to load dashboard" message={error} />;
 
-  const completion = data?.completionPercentage ?? 0;
+  const completion = data?.profile?.completionPercentage ?? data?.completionPercentage ?? 0;
+  const verificationStatus = data?.profile?.verificationStatus || data?.verificationStatus || "incomplete";
   const membership = data?.membership;
   const latestNotices = STATIC_NOTICES.slice(0, 4);
   const upcomingEvents = data?.upcomingEvents || [];
@@ -25,14 +26,14 @@ const MemberDashboard = () => {
     <div>
       <div className={styles.pageHeader}>
         <div>
-          <h1>Welcome, {user?.fullName || "Advocate"}</h1>
-          <p>Overview of your Bar enrollment status, membership standing, dues, and official notices.</p>
+          <h1>Welcome, {user?.fullName || "User"}</h1>
+          <p>Overview of your user profile, Bar standing, dues, and official notices.</p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Link to={PATHS.MEMBER_PROFILE} className="btn btn-sm btn-outline">
+          <Link to={PATHS.USER_PROFILE} className="btn btn-sm btn-outline">
             Edit Profile
           </Link>
-          <Link to={PATHS.MEMBER_MEMBERSHIP} className="btn btn-sm btn-primary">
+          <Link to={PATHS.USER_MEMBERSHIP} className="btn btn-sm btn-primary">
             Manage Membership
           </Link>
         </div>
@@ -47,8 +48,8 @@ const MemberDashboard = () => {
           </div>
           <div className={styles.kpiSub}>
             Verification:{" "}
-            <span className={`status-pill status-pill--${getStatusVariant(data?.verificationStatus)}`}>
-              {data?.verificationStatus || "incomplete"}
+            <span className={`status-pill status-pill--${getStatusVariant(verificationStatus)}`}>
+              {verificationStatus}
             </span>
           </div>
         </div>
@@ -74,7 +75,7 @@ const MemberDashboard = () => {
           <span>Pending Payments</span>
           <strong>{data?.pendingPaymentsCount ?? 0}</strong>
           <div className={styles.kpiSub}>
-            <Link to={PATHS.MEMBER_PAYMENTS} style={{ color: "var(--navy)", fontWeight: 700 }}>
+            <Link to={PATHS.USER_PAYMENTS} style={{ color: "var(--navy)", fontWeight: 700 }}>
               View fee portal &rarr;
             </Link>
           </div>
@@ -84,7 +85,7 @@ const MemberDashboard = () => {
           <span>Unread Notifications</span>
           <strong>{data?.unreadNotificationsCount ?? 0}</strong>
           <div className={styles.kpiSub}>
-            <Link to={PATHS.MEMBER_NOTIFICATIONS} style={{ color: "var(--navy)", fontWeight: 700 }}>
+            <Link to={PATHS.USER_NOTIFICATIONS} style={{ color: "var(--navy)", fontWeight: 700 }}>
               Open inbox &rarr;
             </Link>
           </div>
@@ -144,4 +145,4 @@ const MemberDashboard = () => {
   );
 };
 
-export default MemberDashboard;
+export default UserDashboard;

@@ -11,7 +11,7 @@ import AnnouncementMarquee from "../../../components/public/AnnouncementMarquee/
 import VerticalNotices from "../../../components/public/VerticalNotices/VerticalNotices.jsx";
 import ResourceGrid from "../../../components/public/ResourceGrid/ResourceGrid.jsx";
 import CommitteeShowcase from "../../../components/public/CommitteeShowcase/CommitteeShowcase.jsx";
-import MemberPreview from "../../../components/public/MemberPreview/MemberPreview.jsx";
+import UserDirectoryGrid from "../../../components/public/UserDirectoryGrid/UserDirectoryGrid.jsx";
 import GalleryCollage from "../../../components/public/GalleryCollage/GalleryCollage.jsx";
 import styles from "./Home.module.css";
 
@@ -26,10 +26,10 @@ const Home = () => {
   const committee = payload.committee?.president
     ? payload.committee
     : FALLBACK_HOMEPAGE.committee;
-  const featuredMembers =
-    payload.featuredMembers?.length > 0
-      ? payload.featuredMembers
-      : FALLBACK_HOMEPAGE.featuredMembers;
+  const featuredUsers =
+    payload.featuredUsers?.length > 0
+      ? payload.featuredUsers
+      : FALLBACK_HOMEPAGE.featuredUsers;
   const gallery =
     payload.gallery?.length > 0 ? payload.gallery : FALLBACK_HOMEPAGE.gallery;
   const upcomingEvents =
@@ -112,8 +112,8 @@ const Home = () => {
 
           <div className={styles.statsRibbon}>
             <div>
-              <strong>{Number(stats.registeredAdvocates || 1850).toLocaleString("en-IN")}+</strong>
-              <span>Verified Advocate Members</span>
+              <strong>{Number(stats.registeredUsers || 1850).toLocaleString("en-IN")}+</strong>
+              <span>Verified Registered Users</span>
             </div>
             <div>
               <strong>{stats.yearsOfService || 40}+ Years</strong>
@@ -181,15 +181,15 @@ const Home = () => {
         <div className="wrap">
           <div className={styles.secHead}>
             <div>
-              <span className="kicker">Public Bar Roll</span>
-              <h2>Advocate Member Directory</h2>
-              <p>Search verified practicing advocates by name, State Bar enrollment ID, or practice area.</p>
+              <span className="kicker">Public Court &amp; Bar Roll</span>
+              <h2>User Directory</h2>
+              <p>Search verified Advocates, Clerks, Typists, and Stamp Vendors by name, role, or practice area.</p>
             </div>
             <Link to={PATHS.DIRECTORY} className="btn btn-outline btn-sm">
-              View All Members &rarr;
+              View All Users &rarr;
             </Link>
           </div>
-          <MemberPreview members={featuredMembers} />
+          <UserDirectoryGrid users={featuredUsers} />
 
           <div className={styles.membershipBanner}>
             <div>

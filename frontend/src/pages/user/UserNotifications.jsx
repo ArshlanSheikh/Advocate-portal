@@ -1,21 +1,21 @@
 import { useFetch } from "../../hooks/useFetch.js";
-import { memberService } from "../../services/memberService.js";
+import { userService } from "../../services/userService.js";
 import Loader from "../../components/common/Loader/Loader.jsx";
 import EmptyState from "../../components/common/EmptyState/EmptyState.jsx";
 import { formatDate } from "../../utils/formatters.js";
-import styles from "./MemberPages.module.css";
+import styles from "./UserPages.module.css";
 
 const MemberNotifications = () => {
-  const { data, loading, error, refetch } = useFetch((signal) => memberService.getNotifications({}, signal), []);
+  const { data, loading, error, refetch } = useFetch((signal) => userService.getNotifications({}, signal), []);
   const notifications = data?.notifications || [];
 
   const handleMarkOne = async (id) => {
-    await memberService.markNotificationRead(id);
+    await userService.markNotificationRead(id);
     refetch();
   };
 
   const handleMarkAll = async () => {
-    await memberService.markAllNotificationsRead();
+    await userService.markAllNotificationsRead();
     refetch();
   };
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ROLE_LABELS } from "../../constants/roles.js";
 import { useDebounce } from "../../hooks/useDebounce.js";
 import { useFetch } from "../../hooks/useFetch.js";
 import { adminService } from "../../services/adminService.js";
@@ -33,8 +34,8 @@ const AdminDirectory = () => {
     <div>
       <div className={styles.pageHeader}>
         <div>
-          <h1>Advocate Directory Moderation</h1>
-          <p>Verify Bar Council enrollment credentials and moderate public directory listing status.</p>
+          <h1>User Directory Moderation</h1>
+          <p>Verify user credentials and moderate public directory listing visibility across all designations.</p>
         </div>
       </div>
 
@@ -48,7 +49,7 @@ const AdminDirectory = () => {
             className="field"
             type="search"
             style={{ maxWidth: 340 }}
-            placeholder="Search advocate name or enrollment number..."
+            placeholder="Search user name or enrollment number..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -69,21 +70,17 @@ const AdminDirectory = () => {
             
             {
               key: "fullName",
-              header: "Advocate",
+              header: "User",
               render: (p) => (
                 <div>
                   <strong>{p.fullName}</strong>
-                  <div style={{ fontSize: 12, color: "var(--muted)" }}>{p.userId?.email}</div>
+                  <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                    {ROLE_LABELS[p.userId?.role] || p.professionalDesignation || "User"} &bull; {p.userId?.email}
+                  </div>
                 </div>
               ),
             },
-
-
-
-
-
-
-            { key: "enrollmentNumber", header: "Enrollment No." },
+            { key: "enrollmentNumber", header: "Enrollment / ID" },
             {
               key: "verificationStatus",
               header: "Verification",

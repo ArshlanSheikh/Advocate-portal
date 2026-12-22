@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { MembershipCategory, MembershipApplication, Membership } from "./membership.model.js";
-import MemberProfile from "../users/userProfile.model.js";
+import UserProfile from "../users/userProfile.model.js";
 import Notification from "../notifications/notification.model.js";
 import { AuditLog } from "../admin/admin.model.js";
 
@@ -62,7 +62,7 @@ export const approveMembershipApplication = async ({ applicationId, adminId, adm
   application.reviewRemarks = remarks || "Approved by Bar Administration";
   await application.save();
 
-  await MemberProfile.updateOne(
+  await UserProfile.updateOne(
     { userId: application.userId },
     { $set: { verificationStatus: "verified" } }
   );

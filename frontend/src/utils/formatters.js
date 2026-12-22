@@ -33,7 +33,7 @@ export function getStatusVariant(status = "") {
   if (["active", "verified", "approved", "paid", "published", "resolved", "open"].includes(s)) {
     return "success";
   }
-  if (["pending", "under_review", "draft", "in_progress", "upcoming", "created"].includes(s)) {
+  if (["pending", "pending_verification", "under_review", "draft", "in_progress", "upcoming", "created"].includes(s)) {
     return "warning";
   }
   if (["rejected", "suspended", "expired", "failed", "refunded", "cancelled", "archived"].includes(s)) {

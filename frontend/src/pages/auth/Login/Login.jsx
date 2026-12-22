@@ -42,7 +42,7 @@ const Login = ({ onClose, onSwitch }) => {
       } else if (ADMIN_ROLES.includes(user.role)) {
         navigate(PATHS.ADMIN_DASHBOARD, { replace: true });
       } else {
-        navigate(PATHS.MEMBER_DASHBOARD, { replace: true });
+        navigate(PATHS.USER_DASHBOARD, { replace: true });
       }
 
       onClose?.();
@@ -67,7 +67,7 @@ const Login = ({ onClose, onSwitch }) => {
       )} */}
 
       {/* <span className="kicker">Member Portal Access</span> */}
-      <h1 id="auth-modal-title">Advocate Sign In</h1>
+      <h1 id="auth-modal-title">User Sign In</h1>
       {/* 
       <p className={styles.subtitle}>
         Access your Bar profile, membership card, fee receipts, and uploaded documents.
@@ -105,7 +105,7 @@ const Login = ({ onClose, onSwitch }) => {
         </div>
 
         <button type="submit" className="btn btn-primary" disabled={submitting}>
-          {submitting ? "Signing In..." : "Sign In to Member Portal"}
+          {submitting ? "Signing In..." : "Sign In to User Portal"}
         </button>
       </form>
 

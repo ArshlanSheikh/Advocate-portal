@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { PATHS } from "../../../constants/paths.js";
+import { ROLE_LABELS } from "../../../constants/roles.js";
 import { useFetch } from "../../../hooks/useFetch.js";
 import { publicService } from "../../../services/publicService.js";
 import Loader from "../../../components/common/Loader/Loader.jsx";
@@ -7,82 +8,92 @@ import EmptyState from "../../../components/common/EmptyState/EmptyState.jsx";
 import { resolveMediaUrl } from "../../../utils/formatters.js";
 import styles from "../PublicPages.module.css";
 
-const AdvocateProfile = () => {
+const UserDirectoryProfile = () => {
   const { id } = useParams();
   const { data, loading, error } = useFetch(
-    (signal) => publicService.getMemberById(id, signal),
+    (signal) => publicService.getUserById(id, signal),
     [id]
   );
-  const member = data?.member || data;
+  const directoryUser = data?.user || data;
+  const roleLabel = ROLE_LABELS[directoryUser?.role] || directoryUser?.professionalDesignation || "User";
 
   return (
     <section className="section">
       <div className="wrap">
         <div className={styles.detailWrap}>
           <Link to={PATHS.DIRECTORY} className={styles.backLink}>
-            &larr; Back to Advocate Directory
+            &larr; Back to User Directory
           </Link>
 
           {loading ? (
-            <Loader label="Loading advocate profile..." />
-          ) : error || !member ? (
+            <Loader label="Loading user profile..." />
+          ) : error || !directoryUser ? (
             <EmptyState
-              title="Advocate profile unavailable"
-              message={error || "This advocate profile is private or not verified."}
+              title="User profile unavailable"
+              message={error || "This directory profile is private or not verified."}
             />
           ) : (
             <article className="card">
               <div style={{ display: "flex", flexWrap: "wrap", gap: 18, alignItems: "center" }}>
                 <img
-                  src={resolveMediaUrl(member.profilePhotoUrl, "/images/exec-1.svg")}
-                  alt={member.fullName}
+                  src={resolveMediaUrl(directoryUser.profilePhotoUrl, "/images/exec-1.svg")}
+                  alt={directoryUser.fullName}
                   style={{ width: 96, height: 96, borderRadius: 12, objectFit: "cover", border: "1px solid var(--line)" }}
                 />
                 <div>
-                  <span className="kicker">{member.professionalDesignation || "Advocate"}</span>
+                  <span className="kicker">{directoryUser.professionalDesignation || roleLabel}</span>
                   <h1 style={{ fontFamily: "var(--font-serif)", color: "var(--navy)", margin: "4px 0" }}>
-                    {member.fullName}
+                    {directoryUser.fullName}
                   </h1>
                   <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
-                    Enrollment No: <strong>{member.enrollmentNumber || "—"}</strong>
-                    {member.membershipIdCode && <> &bull; Bar ID: <strong>{member.membershipIdCode}</strong></>}
+                    Role: <strong>{roleLabel}</strong>
+                    {directoryUser.enrollmentNumber && (
+                      <> &bull; Enrollment No: <strong>{directoryUser.enrollmentNumber}</strong></>
+                    )}
+                    {directoryUser.membershipIdCode && (
+                      <> &bull; Bar ID: <strong>{directoryUser.membershipIdCode}</strong></>
+                    )}
                   </div>
                 </div>
               </div>
 
-              {member.bio && <p style={{ marginTop: 18 }}>{member.bio}</p>}
+              {directoryUser.bio && <p style={{ marginTop: 18 }}>{directoryUser.bio}</p>}
 
               <div className={styles.gridTwo} style={{ marginTop: 18 }}>
                 <div style={{ background: "var(--cream)", padding: 14, borderRadius: 8 }}>
                   <div style={{ fontSize: 11, textTransform: "uppercase", color: "var(--muted)", fontWeight: 700 }}>
-                    Bar Enrollment &amp; Practice
+                    Registration &amp; Affiliation
                   </div>
                   <p style={{ margin: "6px 0 0", fontSize: 13.5 }}>
-                    State Bar Council: <strong>{member.stateBarCouncil || "—"}</strong>
+                    {directoryUser.stateBarCouncil && (
+                      <>
+                        Bar Council: <strong>{directoryUser.stateBarCouncil}</strong>
+                        <br />
+                      </>
+                    )}
+                    Court Affiliation: <strong>{directoryUser.courtAffiliation || "District Court"}</strong>
                     <br />
-                    Court Affiliation: <strong>{member.courtAffiliation || "District Court"}</strong>
-                    <br />
-                    Experience: <strong>{member.experienceYears || 0} Years</strong>
+                    Experience: <strong>{directoryUser.experienceYears || 0} Years</strong>
                   </p>
                 </div>
 
                 <div style={{ background: "var(--cream)", padding: 14, borderRadius: 8 }}>
                   <div style={{ fontSize: 11, textTransform: "uppercase", color: "var(--muted)", fontWeight: 700 }}>
-                    Chamber &amp; Public Contact
+                    Chamber / Location &amp; Public Contact
                   </div>
                   <p style={{ margin: "6px 0 0", fontSize: 13.5 }}>
-                    Chamber: <strong>{member.chamberAddress || "Not shared publicly"}</strong>
+                    Chamber / Stall: <strong>{directoryUser.chamberAddress || "Not shared publicly"}</strong>
                     <br />
-                    Email: <strong>{member.email || "Private"}</strong>
+                    Email: <strong>{directoryUser.email || "Private"}</strong>
                     <br />
-                    Phone: <strong>{member.phone || "Private"}</strong>
+                    Phone: <strong>{directoryUser.phone || "Private"}</strong>
                   </p>
                 </div>
               </div>
 
-              {Array.isArray(member.practiceAreas) && member.practiceAreas.length > 0 && (
+              {Array.isArray(directoryUser.practiceAreas) && directoryUser.practiceAreas.length > 0 && (
                 <div style={{ marginTop: 16, display: "flex", flexWrap: "wrap", gap: 8 }}>
-                  {member.practiceAreas.map((area) => (
+                  {directoryUser.practiceAreas.map((area) => (
                     <span key={area} className="status-pill status-pill--neutral">
                       {area}
                     </span>
@@ -97,4 +108,4 @@ const AdvocateProfile = () => {
   );
 };
 
-export default AdvocateProfile;
+export default UserDirectoryProfile;

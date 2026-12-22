@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { useFetch } from "../../hooks/useFetch.js";
-import { memberService } from "../../services/memberService.js";
+import { userService } from "../../services/userService.js";
 import { publicService } from "../../services/publicService.js";
 import Loader from "../../components/common/Loader/Loader.jsx";
 import EmptyState from "../../components/common/EmptyState/EmptyState.jsx";
 import Pagination from "../../components/common/Pagination/Pagination.jsx";
 import Modal from "../../components/common/Modal/Modal.jsx";
 import { formatCurrency, formatDate, getStatusVariant } from "../../utils/formatters.js";
-import styles from "./MemberPages.module.css";
+import styles from "./UserPages.module.css";
 
 const MemberPayments = () => {
   const [page, setPage] = useState(1);
   const { data, loading, error, refetch } = useFetch(
-    (signal) => memberService.getPayments({ page, limit: 10 }, signal),
+    (signal) => userService.getPayments({ page, limit: 10 }, signal),
     [page]
   );
   const { data: catData } = useFetch((signal) => publicService.getMembershipCategories(signal), []);
@@ -31,7 +31,7 @@ const MemberPayments = () => {
     setCreatingOrder(true);
     setBanner({ type: "", text: "" });
     try {
-      const res = await memberService.createPaymentOrder({
+      const res = await userService.createPaymentOrder({
         paymentType,
         categoryId: categoryId || categories[0]?._id,
       });
@@ -47,7 +47,7 @@ const MemberPayments = () => {
     if (!checkoutData?.payment || !checkoutData?.gatewayOrder?.sandboxHelper) return;
     setVerifying(true);
     try {
-      await memberService.verifyPayment({
+      await userService.verifyPayment({
         paymentId: checkoutData.payment._id,
         ...checkoutData.gatewayOrder.sandboxHelper,
       });
@@ -63,7 +63,7 @@ const MemberPayments = () => {
 
   const handleOpenReceipt = async (paymentId) => {
     try {
-      const res = await memberService.getReceipt(paymentId);
+      const res = await userService.getReceipt(paymentId);
       setReceipt(res?.receipt || null);
     } catch (err) {
       setBanner({ type: "err", text: err.message || "Unable to load receipt." });

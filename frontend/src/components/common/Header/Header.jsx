@@ -33,7 +33,7 @@ const Header = ({ settings, onAccountClick }) => {
   const isAdmin = Boolean(user && ADMIN_ROLES.includes(user.role));
   const dashboardPath = isAdmin
     ? PATHS.ADMIN_DASHBOARD
-    : PATHS.MEMBER_DASHBOARD;
+    : PATHS.USER_DASHBOARD;
 
   const isBarSubRouteActive = BAR_DROPDOWN_LINKS.some((item) =>
     location.pathname.startsWith(item.to),
@@ -275,7 +275,7 @@ const Header = ({ settings, onAccountClick }) => {
                         <span aria-hidden="true">&rarr;</span>
                       </Link>
                       {!isAdmin && (
-                        <Link to={PATHS.MEMBER_PROFILE} className={styles.userMenuLink} role="menuitem">
+                        <Link to={PATHS.USER_PROFILE} className={styles.userMenuLink} role="menuitem">
                           <span>My Profile</span>
                         </Link>
                       )}

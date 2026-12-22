@@ -12,7 +12,7 @@ import About from "../pages/public/About/About.jsx";
 import News from "../pages/public/News/News.jsx";
 import Notices from "../pages/public/Notices/Notices.jsx";
 import Directory from "../pages/public/Directory/Directory.jsx";
-import AdvocateProfile from "../pages/public/AdvocateProfile/AdvocateProfile.jsx";
+import UserDirectoryProfile from "../pages/public/UserDirectoryProfile/UserDirectoryProfile.jsx";
 import BarRegistry from "../pages/public/BarRegistry/BarRegistry.jsx";
 import Committee from "../pages/public/Committee/Committee.jsx";
 import Resources from "../pages/public/Resources/Resources.jsx";
@@ -28,14 +28,14 @@ import ForgotPassword from "../pages/auth/ForgotPassword/ForgotPassword.jsx";
 import ResetPassword from "../pages/auth/ResetPassword/ResetPassword.jsx";
 import AdminLogin from "../pages/auth/AdminLogin/AdminLogin.jsx";
 
-// Lazy-loaded Member & Admin interfaces for bundle splitting
-const MemberLayout = lazy(() => import("../layouts/MemberLayout/MemberLayout.jsx"));
-const MemberDashboard = lazy(() => import("../pages/member/MemberDashboard.jsx"));
-const MemberProfile = lazy(() => import("../pages/member/MemberProfile.jsx"));
-const MemberMembership = lazy(() => import("../pages/member/MemberMembership.jsx"));
-const MemberPayments = lazy(() => import("../pages/member/MemberPayments.jsx"));
-const MemberDocuments = lazy(() => import("../pages/member/MemberDocuments.jsx"));
-const MemberNotifications = lazy(() => import("../pages/member/MemberNotifications.jsx"));
+// Lazy-loaded User & Admin interfaces for bundle splitting
+const UserLayout = lazy(() => import("../layouts/UserLayout/UserLayout.jsx"));
+const UserDashboard = lazy(() => import("../pages/user/UserDashboard.jsx"));
+const UserProfile = lazy(() => import("../pages/user/UserProfile.jsx"));
+const UserMembership = lazy(() => import("../pages/user/UserMembership.jsx"));
+const UserPayments = lazy(() => import("../pages/user/UserPayments.jsx"));
+const UserDocuments = lazy(() => import("../pages/user/UserDocuments.jsx"));
+const UserNotifications = lazy(() => import("../pages/user/UserNotifications.jsx"));
 
 const AdminLayout = lazy(() => import("../layouts/AdminLayout/AdminLayout.jsx"));
 const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboard.jsx"));
@@ -61,7 +61,7 @@ const AppRoutes = () => (
         <Route path={PATHS.NEWS} element={<News />} />
         <Route path={PATHS.NOTICES} element={<Notices />} />
         <Route path={PATHS.DIRECTORY} element={<Directory />} />
-        <Route path={PATHS.MEMBER_PUBLIC_PROFILE} element={<AdvocateProfile />} />
+        <Route path={PATHS.USER_PUBLIC_PROFILE} element={<UserDirectoryProfile />} />
         <Route path={PATHS.CLERKS} element={<BarRegistry section="clerks" />} />
         <Route path={PATHS.INTERNS} element={<BarRegistry section="interns" />} />
         <Route path={PATHS.COMMITTEE} element={<Committee />} />
@@ -79,20 +79,20 @@ const AppRoutes = () => (
       {/* Dedicated Admin Auth Route */}
       <Route path={PATHS.ADMIN_LOGIN} element={<AdminLogin />} />
 
-      {/* Authenticated Member Dashboard Routes */}
+      {/* Authenticated User Dashboard Routes */}
       <Route element={<RequireAuth redirectTo={PATHS.LOGIN} />}>
-        <Route element={<MemberLayout />}>
-          <Route path={PATHS.MEMBER_DASHBOARD} element={<MemberDashboard />} />
-          <Route path={PATHS.MEMBER_PROFILE} element={<MemberProfile />} />
-          <Route path={PATHS.MEMBER_MEMBERSHIP} element={<MemberMembership />} />
-          <Route path={PATHS.MEMBER_PAYMENTS} element={<MemberPayments />} />
-          <Route path={PATHS.MEMBER_DOCUMENTS} element={<MemberDocuments />} />
-          <Route path={PATHS.MEMBER_NOTIFICATIONS} element={<MemberNotifications />} />
+        <Route element={<UserLayout />}>
+          <Route path={PATHS.USER_DASHBOARD} element={<UserDashboard />} />
+          <Route path={PATHS.USER_PROFILE} element={<UserProfile />} />
+          <Route path={PATHS.USER_MEMBERSHIP} element={<UserMembership />} />
+          <Route path={PATHS.USER_PAYMENTS} element={<UserPayments />} />
+          <Route path={PATHS.USER_DOCUMENTS} element={<UserDocuments />} />
+          <Route path={PATHS.USER_NOTIFICATIONS} element={<UserNotifications />} />
         </Route>
       </Route>
 
       {/* Authenticated RBAC Admin Dashboard Routes */}
-      <Route element={<RequireRole allowedRoles={ADMIN_ROLES} redirectTo={PATHS.MEMBER_DASHBOARD} />}>
+      <Route element={<RequireRole allowedRoles={ADMIN_ROLES} redirectTo={PATHS.USER_DASHBOARD} />}>
         <Route element={<AdminLayout />}>
           <Route path={PATHS.ADMIN_DASHBOARD} element={<AdminDashboard />} />
           <Route path={PATHS.ADMIN_APPLICATIONS} element={<AdminApplications />} />

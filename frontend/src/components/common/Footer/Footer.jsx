@@ -40,15 +40,15 @@ const Footer = ({ settings }) => {
             <div className={styles.footerLinks}>
               <Link to={PATHS.ABOUT}>About association</Link>
               <Link to={PATHS.COMMITTEE}>Governing committee</Link>
-              <Link to={PATHS.DIRECTORY}>Member directory</Link>
+              <Link to={PATHS.DIRECTORY}>User directory</Link>
               <Link to={PATHS.GALLERY}>Photo gallery</Link>
             </div>
           </div>
 
           <div>
-            <h3>Member Area</h3>
+            <h3>User Portal</h3>
             <div className={styles.footerLinks}>
-              <Link to={PATHS.LOGIN}>Member login</Link>
+              <Link to={PATHS.LOGIN}>User sign in</Link>
               <Link to={PATHS.MEMBERSHIP_INFO}>Membership &amp; fees</Link>
               <Link to={PATHS.RESOURCES}>Legal resources</Link>
               <Link to={PATHS.NOTICES}>Notices &amp; circulars</Link>

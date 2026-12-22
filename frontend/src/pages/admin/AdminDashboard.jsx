@@ -102,8 +102,8 @@ const AdminDashboard = () => {
 
 <div className={styles.kpiGrid}>
   <div className={styles.kpiCard}>
-    <span className={styles.kpiLabel}>Registered Members</span>
-    <strong>{stats.totalMembers ?? 0}</strong>
+    <span className={styles.kpiLabel}>Registered Users</span>
+    <strong>{stats.totalUsers ?? 0}</strong>
     <span className={styles.kpiSubtitle}>Total registered users</span>
   </div>
 
@@ -144,7 +144,7 @@ const AdminDashboard = () => {
 
       <div className={styles.rowTwo}>
         <section className={styles.panel}>
-          <h2>Latest Member Registrations</h2>
+          <h2>Latest User Registrations</h2>
           {registrations.length === 0 ? (
             <EmptyState title="No recent registrations" message="New signups will appear here." />
           ) : (

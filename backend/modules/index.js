@@ -1,7 +1,9 @@
 import express from "express";
 
 import authRoutes from "./auth/auth.routes.js";
-import userRoutes, { memberCompatRouter } from "./users/user.routes.js";
+import userRoutes from "./users/user.routes.js";
+import userPublicRoutes from "./users/public/public.routes.js";
+import userAdminRoutes from "./users/admin/admin.routes.js";
 import membershipRoutes from "./memberships/membership.routes.js";
 import paymentRoutes from "./payments/payment.routes.js";
 import documentRoutes from "./documents/document.routes.js";
@@ -16,14 +18,19 @@ import publicRoutes from "./public/public.routes.js";
 const router = express.Router();
 
 router.get("/health", (_req, res) => {
-  return res.status(200).json({ success: true, message: "Bar Association Management API is healthy", data: { timestamp: new Date().toISOString() }, error: null, });
+  return res.status(200).json({
+    success: true,
+    message: "Bar Association Management API is healthy",
+    data: { timestamp: new Date().toISOString() },
+    error: null,
+  });
 });
-
 
 router.use("/public", publicRoutes);
 router.use("/auth", authRoutes);
+router.use("/users/public", userPublicRoutes);
+router.use("/users/admin", userAdminRoutes);
 router.use("/users", userRoutes);
-router.use("/members", memberCompatRouter);
 router.use("/memberships", membershipRoutes);
 router.use("/payments", paymentRoutes);
 router.use("/documents", documentRoutes);
