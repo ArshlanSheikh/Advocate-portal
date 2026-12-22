@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
 import { PATHS } from "../../constants/paths.js";
-import { ROLE_LABELS } from "../../constants/roles.js";
+import { ROLE_LABELS, ROLE_DASHBOARD_CONFIG } from "../../constants/roles.js";
 import styles from "../DashboardLayout.module.css";
 
 const UserLayout = () => {
@@ -17,12 +17,14 @@ const UserLayout = () => {
 
   const linkClass = ({ isActive }) => `${styles.navItem} ${isActive ? styles.navItemActive : ""}`;
 
+  const portalMeta = ROLE_DASHBOARD_CONFIG[user?.role];
+
   return (
     <div className={styles.shell}>
       {open && <div className={styles.drawerMask} onClick={() => setOpen(false)} />}
       <aside className={`${styles.sidebar} ${open ? styles.sidebarOpen : ""}`}>
         <div className={styles.brandBox}>
-          <span>User Portal</span>
+          <span>{portalMeta?.portalLabel || "User Portal"}</span>
           <strong>District Bar Association</strong>
         </div>
 

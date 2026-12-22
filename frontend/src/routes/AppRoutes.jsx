@@ -1,10 +1,16 @@
 import { Suspense, lazy } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { PATHS } from "../constants/paths.js";
 import { ADMIN_ROLES } from "../constants/roles.js";
+import { AUTH_POPUP_PATHS } from "../context/AuthProvider.jsx";
 import Loader from "../components/common/Loader/Loader.jsx";
-import { RequireAuth, RequireRole } from "../components/auth/RouteGuards.jsx";
+import {
+  RequireAuth,
+  RequireRole,
+  RedirectIfAuthenticated,
+} from "../components/auth/RouteGuards.jsx";
 import MainLayout from "../layouts/MainLayout/MainLayout.jsx";
+import AuthModal from "../components/auth/AuthModal/AuthModal.jsx";
 
 // Public pages
 import Home from "../pages/public/Home/Home.jsx";
@@ -21,11 +27,7 @@ import Events from "../pages/public/Events/Events.jsx";
 import MembershipInfo from "../pages/public/MembershipInfo/MembershipInfo.jsx";
 import Contact from "../pages/public/Contact/Contact.jsx";
 
-// Auth pages
-import Login from "../pages/auth/Login/Login.jsx";
-import Signup from "../pages/auth/Signup/Signup.jsx";
-import ForgotPassword from "../pages/auth/ForgotPassword/ForgotPassword.jsx";
-import ResetPassword from "../pages/auth/ResetPassword/ResetPassword.jsx";
+// Standalone Admin Auth page
 import AdminLogin from "../pages/auth/AdminLogin/AdminLogin.jsx";
 
 // Lazy-loaded User & Admin interfaces for bundle splitting
@@ -51,68 +53,88 @@ const AdminEnquiries = lazy(() => import("../pages/admin/AdminEnquiries.jsx"));
 const AdminSettings = lazy(() => import("../pages/admin/AdminSettings.jsx"));
 const AdminAuditLogs = lazy(() => import("../pages/admin/AdminAuditLogs.jsx"));
 
-const AppRoutes = () => (
-  <Suspense fallback={<Loader fullPage label="Loading module..." />}>
-    <Routes>
-      {/* Public Website Routes */}
-      <Route element={<MainLayout />}>
-        <Route path={PATHS.HOME} element={<Home />} />
-        <Route path={PATHS.ABOUT} element={<About />} />
-        <Route path={PATHS.NEWS} element={<News />} />
-        <Route path={PATHS.NOTICES} element={<Notices />} />
-        <Route path={PATHS.DIRECTORY} element={<Directory />} />
-        <Route path={PATHS.USER_PUBLIC_PROFILE} element={<UserDirectoryProfile />} />
-        <Route path={PATHS.CLERKS} element={<BarRegistry section="clerks" />} />
-        <Route path={PATHS.INTERNS} element={<BarRegistry section="interns" />} />
-        <Route path={PATHS.COMMITTEE} element={<Committee />} />
-        <Route path={PATHS.RESOURCES} element={<Resources />} />
-        <Route path={PATHS.GALLERY} element={<Gallery />} />
-        <Route path={PATHS.EVENTS} element={<Events />} />
-        <Route path={PATHS.MEMBERSHIP_INFO} element={<MembershipInfo />} />
-        <Route path={PATHS.CONTACT} element={<Contact />} />
-        <Route path={PATHS.LOGIN} element={<Login />} />
-        <Route path={PATHS.SIGNUP} element={<Signup />} />
-        <Route path={PATHS.FORGOT_PASSWORD} element={<ForgotPassword />} />
-        <Route path={PATHS.RESET_PASSWORD} element={<ResetPassword />} />
-      </Route>
+const DEFAULT_BACKGROUND_LOCATION = { pathname: PATHS.HOME, search: "", hash: "" };
 
-      {/* Dedicated Admin Auth Route */}
-      <Route path={PATHS.ADMIN_LOGIN} element={<AdminLogin />} />
+const AppRoutes = () => {
+  const location = useLocation();
+  const isAuthPopupRoute = AUTH_POPUP_PATHS.includes(location.pathname);
+  const backgroundLocation = location.state?.backgroundLocation;
+  const mainRoutesLocation = isAuthPopupRoute
+    ? backgroundLocation || DEFAULT_BACKGROUND_LOCATION
+    : location;
 
-      {/* Authenticated User Dashboard Routes */}
-      <Route element={<RequireAuth redirectTo={PATHS.LOGIN} />}>
-        <Route element={<UserLayout />}>
-          <Route path={PATHS.USER_DASHBOARD} element={<UserDashboard />} />
-          <Route path={PATHS.USER_PROFILE} element={<UserProfile />} />
-          <Route path={PATHS.USER_MEMBERSHIP} element={<UserMembership />} />
-          <Route path={PATHS.USER_PAYMENTS} element={<UserPayments />} />
-          <Route path={PATHS.USER_DOCUMENTS} element={<UserDocuments />} />
-          <Route path={PATHS.USER_NOTIFICATIONS} element={<UserNotifications />} />
+  return (
+    <Suspense fallback={<Loader fullPage label="Loading module..." />}>
+      <Routes location={mainRoutesLocation}>
+        {/* Public Website Routes */}
+        <Route element={<MainLayout />}>
+          <Route path={PATHS.HOME} element={<Home />} />
+          <Route path={PATHS.ABOUT} element={<About />} />
+          <Route path={PATHS.NEWS} element={<News />} />
+          <Route path={PATHS.NOTICES} element={<Notices />} />
+          <Route path={PATHS.DIRECTORY} element={<Directory />} />
+          <Route path={PATHS.USER_PUBLIC_PROFILE} element={<UserDirectoryProfile />} />
+          <Route path={PATHS.CLERKS} element={<BarRegistry section="clerks" />} />
+          <Route path={PATHS.INTERNS} element={<BarRegistry section="interns" />} />
+          <Route path={PATHS.COMMITTEE} element={<Committee />} />
+          <Route path={PATHS.RESOURCES} element={<Resources />} />
+          <Route path={PATHS.GALLERY} element={<Gallery />} />
+          <Route path={PATHS.EVENTS} element={<Events />} />
+          <Route path={PATHS.MEMBERSHIP_INFO} element={<MembershipInfo />} />
+          <Route path={PATHS.CONTACT} element={<Contact />} />
         </Route>
-      </Route>
 
-      {/* Authenticated RBAC Admin Dashboard Routes */}
-      <Route element={<RequireRole allowedRoles={ADMIN_ROLES} redirectTo={PATHS.USER_DASHBOARD} />}>
-        <Route element={<AdminLayout />}>
-          <Route path={PATHS.ADMIN_DASHBOARD} element={<AdminDashboard />} />
-          <Route path={PATHS.ADMIN_APPLICATIONS} element={<AdminApplications />} />
-          <Route path={PATHS.ADMIN_USERS} element={<AdminUsers />} />
-          <Route path={PATHS.ADMIN_MEMBERSHIPS} element={<AdminMemberships />} />
-          <Route path={PATHS.ADMIN_PAYMENTS} element={<AdminPayments />} />
-          <Route path={PATHS.ADMIN_COMMITTEE} element={<AdminCommittee />} />
-          <Route path={PATHS.ADMIN_DIRECTORY} element={<AdminDirectory />} />
-          <Route path={PATHS.ADMIN_GALLERY} element={<AdminGallery />} />
-          <Route path={PATHS.ADMIN_EVENTS} element={<AdminEvents />} />
-          <Route path={PATHS.ADMIN_ENQUIRIES} element={<AdminEnquiries />} />
-          <Route path={PATHS.ADMIN_SETTINGS} element={<AdminSettings />} />
-          <Route path={PATHS.ADMIN_AUDIT_LOGS} element={<AdminAuditLogs />} />
+        {/* Dedicated Admin Auth Route */}
+        <Route element={<RedirectIfAuthenticated adminOnly />}>
+          <Route path={PATHS.ADMIN_LOGIN} element={<AdminLogin />} />
         </Route>
-      </Route>
 
-      {/* Fallback */}
-      <Route path="*" element={<Navigate to={PATHS.HOME} replace />} />
-    </Routes>
-  </Suspense>
-);
+        {/* Authenticated User Dashboard Routes */}
+        <Route element={<RequireAuth redirectTo={PATHS.LOGIN} />}>
+          <Route element={<UserLayout />}>
+            <Route path={PATHS.USER_DASHBOARD} element={<UserDashboard />} />
+            <Route path={PATHS.USER_PROFILE} element={<UserProfile />} />
+            <Route path={PATHS.USER_MEMBERSHIP} element={<UserMembership />} />
+            <Route path={PATHS.USER_PAYMENTS} element={<UserPayments />} />
+            <Route path={PATHS.USER_DOCUMENTS} element={<UserDocuments />} />
+            <Route path={PATHS.USER_NOTIFICATIONS} element={<UserNotifications />} />
+          </Route>
+        </Route>
+
+        {/* Authenticated RBAC Admin Dashboard Routes */}
+        <Route element={<RequireRole allowedRoles={ADMIN_ROLES} redirectTo={PATHS.USER_DASHBOARD} />}>
+          <Route element={<AdminLayout />}>
+            <Route path={PATHS.ADMIN_DASHBOARD} element={<AdminDashboard />} />
+            <Route path={PATHS.ADMIN_APPLICATIONS} element={<AdminApplications />} />
+            <Route path={PATHS.ADMIN_USERS} element={<AdminUsers />} />
+            <Route path={PATHS.ADMIN_MEMBERSHIPS} element={<AdminMemberships />} />
+            <Route path={PATHS.ADMIN_PAYMENTS} element={<AdminPayments />} />
+            <Route path={PATHS.ADMIN_COMMITTEE} element={<AdminCommittee />} />
+            <Route path={PATHS.ADMIN_DIRECTORY} element={<AdminDirectory />} />
+            <Route path={PATHS.ADMIN_GALLERY} element={<AdminGallery />} />
+            <Route path={PATHS.ADMIN_EVENTS} element={<AdminEvents />} />
+            <Route path={PATHS.ADMIN_ENQUIRIES} element={<AdminEnquiries />} />
+            <Route path={PATHS.ADMIN_SETTINGS} element={<AdminSettings />} />
+            <Route path={PATHS.ADMIN_AUDIT_LOGS} element={<AdminAuditLogs />} />
+          </Route>
+        </Route>
+
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to={PATHS.HOME} replace />} />
+      </Routes>
+
+      {/* URL-driven Authentication Popup Overlay */}
+      {isAuthPopupRoute && (
+        <Routes>
+          <Route element={<RedirectIfAuthenticated silentInitializing />}>
+            <Route path={PATHS.LOGIN} element={<AuthModal mode="login" />} />
+            <Route path={PATHS.SIGNUP} element={<AuthModal mode="signup" />} />
+            <Route path={PATHS.FORGOT_PASSWORD} element={<AuthModal mode="forgot" />} />
+          </Route>
+        </Routes>
+      )}
+    </Suspense>
+  );
+};
 
 export default AppRoutes;

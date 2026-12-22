@@ -81,19 +81,9 @@ const AdminLogin = ({ onClose, onSwitch }) => {
             ← Public Website
           </Link>
 
-          {onSwitch ? (
-            <a
-              href={PATHS.LOGIN}
-              onClick={(e) => {
-                e.preventDefault();
-                onSwitch("member");
-              }}
-            >
-              Member Sign In
-            </a>
-          ) : (
-            <Link to={PATHS.LOGIN}>Member Sign In</Link>
-          )}
+          <Link to={PATHS.LOGIN} state={null}>
+            User Sign In
+          </Link>
         </div>
       </div>
     </div>

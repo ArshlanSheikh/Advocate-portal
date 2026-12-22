@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import { PATHS } from "../../../constants/paths.js";
+import { useAuth } from "../../../hooks/useAuth.js";
 import styles from "./Footer.module.css";
 
 const Footer = ({ settings }) => {
+  const { isAuthenticated, openAuthModal } = useAuth();
   const associationName = settings?.associationName || "District Bar Association";
   const motto = settings?.motto || "Justice · Service · Dignity";
 
@@ -48,7 +50,17 @@ const Footer = ({ settings }) => {
           <div>
             <h3>User Portal</h3>
             <div className={styles.footerLinks}>
-              <Link to={PATHS.LOGIN}>User sign in</Link>
+              {!isAuthenticated && (
+                <a
+                  href={PATHS.LOGIN}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    openAuthModal("login");
+                  }}
+                >
+                  User sign in
+                </a>
+              )}
               <Link to={PATHS.MEMBERSHIP_INFO}>Membership &amp; fees</Link>
               <Link to={PATHS.RESOURCES}>Legal resources</Link>
               <Link to={PATHS.NOTICES}>Notices &amp; circulars</Link>

@@ -5,6 +5,7 @@ import { FALLBACK_HOMEPAGE } from "../../../data/fallbackData.js";
 import { OFFICIAL_RESOURCES } from "../../../data/officialResources.js";
 import { STATIC_NOTICES } from "../../../data/staticNotices.js";
 import { useFetch } from "../../../hooks/useFetch.js";
+import { useAuth } from "../../../hooks/useAuth.js";
 import { publicService } from "../../../services/publicService.js";
 import HeroSlider from "../../../components/public/HeroSlider/HeroSlider.jsx";
 import AnnouncementMarquee from "../../../components/public/AnnouncementMarquee/AnnouncementMarquee.jsx";
@@ -17,6 +18,7 @@ import styles from "./Home.module.css";
 
 const Home = () => {
   const navigate = useNavigate();
+  const { isAuthenticated, openAuthModal } = useAuth();
   const { data } = useFetch((signal) => publicService.getHomepage(signal), [], {
     initialData: null,
   });
@@ -204,9 +206,22 @@ const Home = () => {
               <Link to={PATHS.MEMBERSHIP_INFO} className="btn btn-gold">
                 View Fee Schedule
               </Link>
-              <Link to={PATHS.SIGNUP} className="btn btn-outline-light">
-                Member Registration
-              </Link>
+              {isAuthenticated ? (
+                <Link to={PATHS.USER_MEMBERSHIP} className="btn btn-outline-light">
+                  Member Registration
+                </Link>
+              ) : (
+                <a
+                  href={PATHS.SIGNUP}
+                  className="btn btn-outline-light"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    openAuthModal("signup");
+                  }}
+                >
+                  Member Registration
+                </a>
+              )}
             </div>
           </div>
         </div>

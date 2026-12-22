@@ -3,10 +3,15 @@ import { apiRequest } from "./api.js";
 export const adminService = {
   getOverview: (signal) => apiRequest("/admin/overview", { signal }),
   getUsers: (params, signal) => apiRequest("/users/admin", { params, signal }),
-  getPendingUsers: (params, signal) => apiRequest("/users/admin/pending", { params, signal }),
+  getRegistrationApplications: (params, signal) =>
+    apiRequest("/users/admin/applications", { params, signal }),
+  getRegistrationApplicationById: (id, signal) =>
+    apiRequest(`/users/admin/applications/${id}`, { signal }),
+  approveRegistrationApplication: (id, body) =>
+    apiRequest(`/users/admin/applications/${id}/approve`, { method: "PATCH", body }),
+  rejectRegistrationApplication: (id, body) =>
+    apiRequest(`/users/admin/applications/${id}/reject`, { method: "PATCH", body }),
   getUserById: (id, signal) => apiRequest(`/users/admin/${id}`, { signal }),
-  approveUser: (id) => apiRequest(`/users/admin/${id}/approve`, { method: "PATCH" }),
-  rejectUser: (id, body) => apiRequest(`/users/admin/${id}/reject`, { method: "PATCH", body }),
   updateUserStatus: (id, body) => apiRequest(`/users/admin/${id}/status`, { method: "PATCH", body }),
   updateUserRole: (id, body) => apiRequest(`/users/admin/${id}/role`, { method: "PATCH", body }),
 

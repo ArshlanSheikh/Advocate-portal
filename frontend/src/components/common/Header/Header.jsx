@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../hooks/useAuth.js";
 import { PATHS } from "../../../constants/paths.js";
-import { ADMIN_ROLES } from "../../../constants/roles.js";
+import {
+  ADMIN_ROLES,
+  ROLE_LABELS,
+  getDashboardPathForRole,
+} from "../../../constants/roles.js";
 import styles from "./Header.module.css";
 
 const BAR_DROPDOWN_LINKS = [
@@ -12,13 +16,13 @@ const BAR_DROPDOWN_LINKS = [
   { to: PATHS.COMMITTEE, label: "Governing Committee" },
 ];
 
-const Header = ({ settings, onAccountClick }) => {
+const Header = ({ settings }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [barMenuOpen, setBarMenuOpen] = useState(false);
   const [mobileBarExpanded, setMobileBarExpanded] = useState(true);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
-  const { isAuthenticated, user, logout } = useAuth();
+  const { isAuthenticated, initializing, user, logout, openAuthModal } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -27,13 +31,11 @@ const Header = ({ settings, onAccountClick }) => {
 
   const associationName =
     settings?.associationName || "District Bar Association";
-  const motto = settings?.motto || "Justice · Service · Dignity";
   const phone = settings?.phone || "+91-755-248-9100";
 
   const isAdmin = Boolean(user && ADMIN_ROLES.includes(user.role));
-  const dashboardPath = isAdmin
-    ? PATHS.ADMIN_DASHBOARD
-    : PATHS.USER_DASHBOARD;
+  const dashboardPath = getDashboardPathForRole(user?.role);
+  const roleLabel = ROLE_LABELS[user?.role] || user?.role || "Member";
 
   const isBarSubRouteActive = BAR_DROPDOWN_LINKS.some((item) =>
     location.pathname.startsWith(item.to),
@@ -41,7 +43,7 @@ const Header = ({ settings, onAccountClick }) => {
 
   useEffect(() => {
     setBarMenuOpen(false);
-    // setUserMenuOpen(false);
+    setUserMenuOpen(false);
     setDrawerOpen(false);
   }, [location.pathname]);
 
@@ -53,14 +55,14 @@ const Header = ({ settings, onAccountClick }) => {
       ) {
         setBarMenuOpen(false);
       }
-      // if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
-      //   setUserMenuOpen(false);
-      // }
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setUserMenuOpen(false);
+      }
     };
     const onKeyDown = (e) => {
       if (e.key === "Escape") {
         setBarMenuOpen(false);
-        // setUserMenuOpen(false);
+        setUserMenuOpen(false);
         setDrawerOpen(false);
       }
     };
@@ -85,7 +87,7 @@ const Header = ({ settings, onAccountClick }) => {
   return (
     <>
       <div className={styles.topline}>
-        <div className={` ${styles.toplineInner}`}>
+        <div className={styles.toplineInner}>
           <span>Official website of the {associationName}</span>
           <span className={styles.toplineRight}>
             Helpdesk: {phone} &nbsp;|&nbsp;{" "}
@@ -95,7 +97,7 @@ const Header = ({ settings, onAccountClick }) => {
       </div>
 
       <header className={styles.header}>
-        <div className={` ${styles.headerGrid}`}>
+        <div className={styles.headerGrid}>
           <button
             type="button"
             className={styles.hamburgerTrigger}
@@ -117,7 +119,7 @@ const Header = ({ settings, onAccountClick }) => {
             </svg>
           </button>
 
-          {/* Left side links distributed toward centered branding */}
+          {/* Left side links */}
           <nav className={styles.navLeft} aria-label="Primary Navigation Left">
             <NavLink to={PATHS.HOME} end className={navClass}>
               Home
@@ -182,10 +184,9 @@ const Header = ({ settings, onAccountClick }) => {
                 </div>
               )}
             </div>
-            {/* <NavLink to={PATHS.DIRECTORY} className={navClass}>Members</NavLink> */}
           </nav>
 
-          {/* Preserved Centered Logo + Association Heading */}
+          {/* Centered Logo + Association Name */}
           <Link
             to={PATHS.HOME}
             className={styles.brandCentered}
@@ -206,10 +207,9 @@ const Header = ({ settings, onAccountClick }) => {
               </svg>
             </span>
             <strong>{associationName}</strong>
-            {/* <small>{motto}</small> */}
           </Link>
 
-          {/* Right side links + single user authentication icon */}
+          {/* Right side links + Single Auth Icon (logged out) or Dashboard (logged in) */}
           <div className={styles.navRightZone}>
             <nav
               className={styles.navRight}
@@ -226,89 +226,114 @@ const Header = ({ settings, onAccountClick }) => {
               </NavLink>
 
               <div className={styles.headerIcons} ref={userMenuRef}>
-                <button
-                  type="button"
-                  className={`${styles.navLink} ${styles.userAction} ${userMenuOpen ? styles.userActionOpen : ""}`}
-                  aria-label="Account"
-                  // {
-                  //   isAuthenticated
-                  //     ? "Account Menu"
-                  //     : "Member Login & Registration"
-                  // }
-                  aria-haspopup="menu"
-                  aria-expanded={userMenuOpen}
-                  onClick={() => {
-                    setBarMenuOpen(false);
-                    onAccountClick?.();
-                  }}
-                >
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                    <circle cx="12" cy="7" r="4" />
-                  </svg>
-                  <span>Account</span>
-                  {isAuthenticated && (
-                    <span className={styles.authDot} aria-hidden="true" />
-                  )}
-                </button>
-
-                {/* {userMenuOpen && (
-                <div className={styles.userMenu} role="menu" aria-label="Authentication Options">
-                  {isAuthenticated ? (
-                    <>
-                      <div className={styles.userMenuHead}>
-                        <strong>{user?.fullName || "Signed In Member"}</strong>
-                        <span>{String(user?.role || "member").replace(/_/g, " ")}</span>
-                      </div>
-                      <Link to={dashboardPath} className={styles.userMenuLink} role="menuitem">
-                        <span>Open Dashboard</span>
-                        <span aria-hidden="true">&rarr;</span>
-                      </Link>
-                      {!isAdmin && (
-                        <Link to={PATHS.USER_PROFILE} className={styles.userMenuLink} role="menuitem">
-                          <span>My Profile</span>
-                        </Link>
-                      )}
-                      <button
-                        type="button"
-                        className={`${styles.userMenuLink} ${styles.userMenuDanger}`}
-                        role="menuitem"
-                        onClick={handleLogout}
+                {initializing ? (
+                  <span
+                    className={styles.authPlaceholder}
+                    aria-label="Checking session"
+                  />
+                ) : isAuthenticated ? (
+                  <div className={styles.authActions}>
+                    <Link
+                      to={dashboardPath}
+                      className={styles.dashboardNavBtn}
+                    >
+                      Dashboard
+                    </Link>
+                    <button
+                      type="button"
+                      className={`${styles.userAction} ${userMenuOpen ? styles.userActionOpen : ""}`}
+                      aria-label="User account menu"
+                      aria-haspopup="menu"
+                      aria-expanded={userMenuOpen}
+                      onClick={() => {
+                        setBarMenuOpen(false);
+                        setUserMenuOpen((o) => !o);
+                      }}
+                    >
+                      <svg
+                        width="19"
+                        height="19"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
                       >
-                        <span>Sign Out</span>
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <div className={styles.userMenuHead}>
-                        <strong>Member Account</strong>
-                        <span>Sign in or register as advocate</span>
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                      </svg>
+                      <span className={styles.authDot} aria-hidden="true" />
+                    </button>
+
+                    {userMenuOpen && (
+                      <div
+                        className={styles.userMenu}
+                        role="menu"
+                        aria-label="Signed In Menu"
+                      >
+                        <div className={styles.userMenuHead}>
+                          <strong>{user?.fullName || "User Account"}</strong>
+                          <span>{roleLabel}</span>
+                        </div>
+                        <Link
+                          to={dashboardPath}
+                          className={styles.userMenuLink}
+                          role="menuitem"
+                          onClick={() => setUserMenuOpen(false)}
+                        >
+                          <span>Open Dashboard</span>
+                          <span aria-hidden="true">&rarr;</span>
+                        </Link>
+                        {!isAdmin && (
+                          <Link
+                            to={PATHS.USER_PROFILE}
+                            className={styles.userMenuLink}
+                            role="menuitem"
+                            onClick={() => setUserMenuOpen(false)}
+                          >
+                            <span>My Profile</span>
+                          </Link>
+                        )}
+                        <button
+                          type="button"
+                          className={`${styles.userMenuLink} ${styles.userMenuDanger}`}
+                          role="menuitem"
+                          onClick={handleLogout}
+                        >
+                          <span>Sign Out</span>
+                        </button>
                       </div>
-                      <Link to={PATHS.LOGIN} className={styles.userMenuLink} role="menuitem">
-                        <span>Member Login</span>
-                        <span aria-hidden="true">&rarr;</span>
-                      </Link>
-                      <Link to={PATHS.SIGNUP} className={styles.userMenuLink} role="menuitem">
-                        <span>Membership Registration</span>
-                        <span aria-hidden="true">+</span>
-                      </Link>
-                      <Link to={PATHS.ADMIN_LOGIN} className={styles.userMenuLink} role="menuitem">
-                        <span>Admin Portal</span>
-                      </Link>
-                    </>
-                  )}
-                </div>
-              )} */}
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.userAction}
+                    aria-label="Login or Signup"
+                    title="Login / Signup"
+                    onClick={() => {
+                      setBarMenuOpen(false);
+                      openAuthModal("login");
+                    }}
+                  >
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                  </button>
+                )}
               </div>
             </nav>
           </div>
@@ -351,7 +376,7 @@ const Header = ({ settings, onAccountClick }) => {
                   className={styles.drawerNavLink}
                   onClick={() => setDrawerOpen(false)}
                 >
-                  About Association <span>&rarr;</span>
+                  About <span>&rarr;</span>
                 </Link>
               </li>
               <li>
@@ -369,14 +394,13 @@ const Header = ({ settings, onAccountClick }) => {
                   className={styles.drawerNavLink}
                   onClick={() => setDrawerOpen(false)}
                 >
-                  Notices &amp; Circulars <span>&rarr;</span>
+                  Notices <span>&rarr;</span>
                 </Link>
               </li>
               <li>
                 <button
                   type="button"
                   className={styles.drawerAccordionBtn}
-                  aria-expanded={mobileBarExpanded}
                   onClick={() => setMobileBarExpanded((v) => !v)}
                 >
                   <span>Bar Association</span>
@@ -441,15 +465,33 @@ const Header = ({ settings, onAccountClick }) => {
                 </Link>
               </li>
             </ul>
-            <div
-              className={styles.drawerFoot}
-              onClick={() => setDrawerOpen(false)}
-            >
-              {isAuthenticated ? (
+            <div className={styles.drawerFoot}>
+              {initializing ? (
+                <span style={{ fontSize: 13, color: "var(--muted)" }}>
+                  Checking account session...
+                </span>
+              ) : isAuthenticated ? (
                 <>
-                  <Link to={dashboardPath} className="btn btn-primary">
-                    Open Dashboard
+                  <div className={styles.drawerUserSummary}>
+                    <strong>{user?.fullName || "Signed In User"}</strong>
+                    <span>{roleLabel}</span>
+                  </div>
+                  <Link
+                    to={dashboardPath}
+                    className="btn btn-primary"
+                    onClick={() => setDrawerOpen(false)}
+                  >
+                    Dashboard
                   </Link>
+                  {!isAdmin && (
+                    <Link
+                      to={PATHS.USER_PROFILE}
+                      className="btn btn-outline"
+                      onClick={() => setDrawerOpen(false)}
+                    >
+                      My Profile
+                    </Link>
+                  )}
                   <button
                     type="button"
                     className="btn btn-outline"
@@ -459,14 +501,16 @@ const Header = ({ settings, onAccountClick }) => {
                   </button>
                 </>
               ) : (
-                <>
-                  <Link to={PATHS.LOGIN} className="btn btn-primary">
-                    Member Login
-                  </Link>
-                  <Link to={PATHS.SIGNUP} className="btn btn-outline">
-                    Membership Registration
-                  </Link>
-                </>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    openAuthModal("login");
+                  }}
+                >
+                  Login / Signup
+                </button>
               )}
             </div>
           </aside>

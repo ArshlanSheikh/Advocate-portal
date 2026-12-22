@@ -93,8 +93,12 @@ export const authenticate = async (req, res, next) => {
     req.user = {
       id: user._id.toString(),
       email: user.email,
+      mobile: user.mobile,
       fullName: user.fullName,
       role: user.role,
+      requestedRole: user.requestedRole || user.role,
+      accountStatus: user.accountStatus,
+      isMobileVerified: Boolean(user.isMobileVerified),
       permissions: resolvePermissions(user.role, user.customPermissions),
     };
 

@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { ROLES, ADMIN_ROLES, USER_PORTAL_ROLES, ROLE_LABELS, hasPermission } from "../../constants/roles.js";
+import {
+  ROLES,
+  ADMIN_ROLES,
+  USER_PORTAL_ROLES,
+  ROLE_LABELS,
+  hasPermission,
+} from "../../constants/roles.js";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useDebounce } from "../../hooks/useDebounce.js";
 import { useFetch } from "../../hooks/useFetch.js";
@@ -46,28 +52,10 @@ const AdminUsers = () => {
     }
   };
 
-  const handleApprovalAction = async (userId, decision) => {
-    try {
-      if (decision === "approve") {
-        await adminService.approveUser(userId);
-        setBanner({ type: "ok", text: "User account approved and activated." });
-      } else {
-        await adminService.rejectUser(userId, { reason: "Rejected by Bar Administration" });
-        setBanner({ type: "ok", text: "User registration rejected." });
-      }
-      refetch();
-    } catch (err) {
-      setBanner({ type: "err", text: err.message || "Approval action failed." });
-    }
-  };
-
-
-
-
   const handleRoleChange = async (userId, role) => {
     try {
       await adminService.updateUserRole(userId, { role });
-      setBanner({ type: "ok", text: `User role updated to ${role}.` });
+      setBanner({ type: "ok", text: `User role updated to ${ROLE_LABELS[role] || role}.` });
       refetch();
     } catch (err) {
       setBanner({ type: "err", text: err.message || "Role change failed." });
@@ -80,8 +68,10 @@ const AdminUsers = () => {
     <div>
       <div className={styles.pageHeader}>
         <div>
-          <h1>User &amp; Role Management</h1>
-          <p>Search accounts, activate/suspend access, and assign RBAC privileges (Super Admin only for role changes).</p>
+          <h1>Approved Users &amp; Roles</h1>
+          <p>
+            Manage approved accounts, update assigned roles, and suspend or reactivate portal access.
+          </p>
         </div>
       </div>
 
@@ -89,11 +79,7 @@ const AdminUsers = () => {
         <div className={banner.type === "ok" ? styles.bannerOk : styles.bannerErr}>{banner.text}</div>
       )}
 
-      {/* <section className={styles.panel}> */}
-
-<section className={`${styles.panel} ${styles.usersPanel}`}>
-
-
+      <section className={`${styles.panel} ${styles.usersPanel}`}>
         <div className={styles.toolbar}>
           <input
             className="field"
@@ -131,10 +117,8 @@ const AdminUsers = () => {
               setPage(1);
             }}
           >
-            <option value="all">All Statuses</option>
-            <option value="pending_verification">Pending Approval</option>
+            <option value="all">All Approved Statuses</option>
             <option value="active">Active</option>
-            <option value="rejected">Rejected</option>
             <option value="suspended">Suspended</option>
             <option value="deactivated">Deactivated</option>
           </select>
@@ -147,6 +131,7 @@ const AdminUsers = () => {
           page={data?.page || 1}
           totalPages={data?.totalPages || 1}
           onPageChange={setPage}
+          emptyTitle="No approved users found"
           columns={[
             {
               key: "fullName",
@@ -154,7 +139,9 @@ const AdminUsers = () => {
               render: (u) => (
                 <div>
                   <strong>{u.fullName}</strong>
-                  <div style={{ fontSize: 12, color: "var(--muted)" }}>{u.email} &bull; {u.mobile}</div>
+                  <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                    {u.email} &bull; {u.mobile}
+                  </div>
                 </div>
               ),
             },
@@ -164,17 +151,20 @@ const AdminUsers = () => {
               render: (u) => (
                 <div style={{ fontSize: 12.5 }}>
                   <div>{u.profile?.enrollmentNumber || "Not set"}</div>
-                  <div style={{ color: "var(--muted)" }}>{u.membership?.membershipIdCode || "No Bar ID"}</div>
+                  <div style={{ color: "var(--muted)" }}>
+                    {u.membership?.membershipIdCode || "No Bar ID"}
+                  </div>
                 </div>
               ),
             },
             {
               key: "role",
-              header: "Role",
+              header: "Assigned Role",
               render: (u) => {
                 const targetIsAdmin = ADMIN_ROLES.includes(u.role);
                 const allowRoleEdit =
                   canManageRoles && u._id !== currentUser?.id && (isSuperAdmin || !targetIsAdmin);
+
                 return allowRoleEdit ? (
                   <select
                     className="field"
@@ -211,24 +201,7 @@ const AdminUsers = () => {
                 const canTouchTarget = isSuperAdmin || !ADMIN_ROLES.includes(u.role);
                 return canManageStatus && u._id !== currentUser?.id && canTouchTarget ? (
                   <div className={styles.actionsCell}>
-                    {u.accountStatus === "pending_verification" ? (
-                      <>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-primary"
-                          onClick={() => handleApprovalAction(u._id, "approve")}
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-danger"
-                          onClick={() => handleApprovalAction(u._id, "reject")}
-                        >
-                          Reject
-                        </button>
-                      </>
-                    ) : u.accountStatus !== "active" ? (
+                    {u.accountStatus !== "active" ? (
                       <button
                         type="button"
                         className="btn btn-sm btn-primary"
@@ -240,14 +213,14 @@ const AdminUsers = () => {
                       <>
                         <button
                           type="button"
-                          className="btn btn-sm btn-danger"
+                          className="btn btn-sm btn-outline"
                           onClick={() => handleStatusChange(u._id, "suspended")}
                         >
                           Suspend
                         </button>
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline"
+                          className="btn btn-sm btn-danger"
                           onClick={() => handleStatusChange(u._id, "deactivated")}
                         >
                           Deactivate
@@ -256,7 +229,7 @@ const AdminUsers = () => {
                     )}
                   </div>
                 ) : (
-                  "—"
+                  <span style={{ fontSize: 12, color: "var(--muted)" }}>Protected</span>
                 );
               },
             },

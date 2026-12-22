@@ -1,8 +1,13 @@
 import { NavLink } from "react-router-dom";
 import { PATHS } from "../../../constants/paths.js";
+import { getDashboardPathForRole } from "../../../constants/roles.js";
+import { useAuth } from "../../../hooks/useAuth.js";
 import styles from "./MobileBar.module.css";
 
-const MobileBar = ({ onAccountClick }) => {
+const MobileBar = () => {
+  const { isAuthenticated, initializing, user, openAuthModal } = useAuth();
+  const dashboardPath = getDashboardPathForRole(user?.role);
+
   const linkClass = ({ isActive }) =>
     `${styles.tab} ${isActive ? styles.tabActive : ""}`;
   const iconProps = {
@@ -49,24 +54,32 @@ const MobileBar = ({ onAccountClick }) => {
         <span>Bar</span>
       </NavLink>
 
-      <button
-        type="button"
-        className={styles.tab}
-        onClick={onAccountClick}
-      >
-        <svg {...iconProps}>
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-          <circle cx="12" cy="7" r="4" />
-        </svg>
-        <span>Account</span>
-      </button>
-      {/* <NavLink to={PATHS.ACCOUNT} className={linkClass}>
-        <svg {...iconProps}>
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-          <circle cx="12" cy="7" r="4" />
-        </svg>
-        <span>Account</span>
-      </NavLink> */}
+      {!initializing && (
+        isAuthenticated ? (
+          <NavLink to={dashboardPath} className={linkClass}>
+            <svg {...iconProps}>
+              <rect x="3" y="3" width="7" height="9" rx="1" />
+              <rect x="14" y="3" width="7" height="5" rx="1" />
+              <rect x="14" y="12" width="7" height="9" rx="1" />
+              <rect x="3" y="16" width="7" height="5" rx="1" />
+            </svg>
+            <span>Dashboard</span>
+          </NavLink>
+        ) : (
+          <button
+            type="button"
+            className={styles.tab}
+            aria-label="Account login or signup"
+            onClick={() => openAuthModal("login")}
+          >
+            <svg {...iconProps}>
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span>Account</span>
+          </button>
+        )
+      )}
     </nav>
   );
 };

@@ -3,10 +3,26 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User, { ADMIN_PORTAL_ROLES, USER_PORTAL_ROLES } from "../users/user.model.js";
 import UserProfile from "../users/userProfile.model.js";
-import { RefreshToken, PasswordResetToken, OtpToken } from "./auth.model.js";
+import { RefreshToken } from "./auth.model.js";
 import { resolvePermissions } from "./auth.middleware.js";
+import {
+  normalizeEmail,
+  normalizeMobile,
+  isValidEmail,
+  isValidMobile,
+  requestOtp,
+  verifyOtp,
+  consumeAuthToken,
+} from "../otp/otp.service.js";
 
 const REFRESH_COOKIE_NAME = "bar_refresh_token";
+
+const DEFAULT_DESIGNATION = {
+  ADVOCATE: "Advocate",
+  CLERK: "Clerk",
+  TYPIST: "Typist",
+  STAMP_VENDOR: "Stamp Vendor",
+};
 
 const hashToken = (rawToken) =>
   crypto.createHash("sha256").update(rawToken).digest("hex");
@@ -33,6 +49,20 @@ const setRefreshCookie = (res, rawToken) => {
   });
 };
 
+const buildUserPayload = (user) => ({
+  id: user._id.toString(),
+  fullName: user.fullName,
+  email: user.email,
+  mobile: user.mobile,
+  requestedRole: user.requestedRole || null,
+  role: user.role,
+  accountStatus: user.accountStatus,
+  applicationStatus: user.applicationStatus || "NONE",
+  isEmailVerified: Boolean(user.isEmailVerified),
+  isMobileVerified: Boolean(user.isMobileVerified),
+  permissions: resolvePermissions(user.role, user.customPermissions),
+});
+
 const issueSession = async (user, req, res) => {
   const accessToken = signAccessToken(user);
   const rawRefresh = crypto.randomBytes(40).toString("hex");
@@ -50,119 +80,323 @@ const issueSession = async (user, req, res) => {
 
   return {
     accessToken,
-    user: {
-      id: user._id.toString(),
-      fullName: user.fullName,
-      email: user.email,
-      mobile: user.mobile,
-      role: user.role,
-      accountStatus: user.accountStatus,
-      isEmailVerified: user.isEmailVerified,
-      permissions: resolvePermissions(user.role, user.customPermissions),
-    },
+    user: buildUserPayload(user),
   };
+};
+
+const findExistingByMobile = async (rawMobile, normalizedMobile) => {
+  const cleanRaw = String(rawMobile || "").trim();
+  const candidates = await User.find({
+    $or: [
+      { mobileNormalized: normalizedMobile },
+      { mobile: normalizedMobile },
+      ...(cleanRaw ? [{ mobile: cleanRaw }] : []),
+    ],
+  }).select("_id email mobile mobileNormalized accountStatus");
+
+  if (candidates.length > 0) return candidates[0];
+
+  // Fallback check against legacy rows created without mobileNormalized backfill
+  const legacyRows = await User.find({
+    $or: [{ mobileNormalized: "" }, { mobileNormalized: null }, { mobileNormalized: { $exists: false } }],
+  }).select("_id email mobile");
+
+  return legacyRows.find((u) => normalizeMobile(u.mobile) === normalizedMobile) || null;
+};
+
+const validateRegistrationFields = (incoming) => {
+  const requiredFields = ["fullName", "email", "mobile", "password"];
+  const missingFields = requiredFields.filter(
+    (f) => incoming[f] === null || incoming[f] === undefined || String(incoming[f]).trim() === ""
+  );
+
+  if (missingFields.length > 0) {
+    return {
+      status: 400,
+      message: "Required fields are missing",
+      error: missingFields,
+    };
+  }
+
+  const email = normalizeEmail(incoming.email);
+  if (!isValidEmail(email)) {
+    return {
+      status: 400,
+      message: "Please provide a valid email address",
+      error: ["email"],
+    };
+  }
+
+  const mobileNormalized = normalizeMobile(incoming.mobile);
+  if (!isValidMobile(mobileNormalized)) {
+    return {
+      status: 400,
+      message: "Please provide a valid mobile number (10 to 15 digits)",
+      error: ["mobile"],
+    };
+  }
+
+  if (String(incoming.password).length < 8) {
+    return {
+      status: 400,
+      message: "Password must be at least 8 characters long",
+      error: ["password"],
+    };
+  }
+
+  const rawRequestedRole = String(incoming.requestedRole || incoming.role || "").trim().toUpperCase();
+  if (!USER_PORTAL_ROLES.includes(rawRequestedRole)) {
+    return {
+      status: 400,
+      message: "Please select a valid designation (Advocate, Clerk, Typist, or Stamp Vendor)",
+      error: ["requestedRole"],
+    };
+  }
+
+  return {
+    fullName: String(incoming.fullName).trim(),
+    email,
+    mobile: mobileNormalized,
+    rawMobile: String(incoming.mobile).trim(),
+    password: String(incoming.password),
+    requestedRole: rawRequestedRole,
+  };
+};
+
+const ensureEmailAndMobileUnique = async ({ email, rawMobile, normalizedMobile }) => {
+  const existingEmail = await User.findOne({ email }).select("_id");
+  if (existingEmail) {
+    return {
+      status: 409,
+      message: "An account with this email address already exists",
+      error: ["email"],
+    };
+  }
+
+  const existingMobile = await findExistingByMobile(rawMobile, normalizedMobile);
+  if (existingMobile) {
+    return {
+      status: 409,
+      message: "An account with this mobile number already exists",
+      error: ["mobile"],
+    };
+  }
+
+  return null;
+};
+
+const requestRegistrationOtp = async (req, res, next) => {
+  try {
+    const incoming = req.body || {};
+    const mobileNormalized = normalizeMobile(incoming.mobile);
+    if (!isValidMobile(mobileNormalized)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid mobile number (10 to 15 digits)",
+        data: null,
+        error: ["mobile"],
+      });
+    }
+
+    const rawEmail = String(incoming.email || "").trim();
+    let email = "";
+    if (rawEmail) {
+      email = normalizeEmail(rawEmail);
+      if (!isValidEmail(email)) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid email address",
+          data: null,
+          error: ["email"],
+        });
+      }
+      const existingEmail = await User.findOne({ email }).select("_id");
+      if (existingEmail) {
+        return res.status(409).json({
+          success: false,
+          message: "An account with this email address already exists",
+          data: null,
+          error: ["email"],
+        });
+      }
+    }
+
+    const existingMobile = await findExistingByMobile(incoming.mobile, mobileNormalized);
+    if (existingMobile) {
+      return res.status(409).json({
+        success: false,
+        message: "An account with this mobile number already exists",
+        data: null,
+        error: ["mobile"],
+      });
+    }
+
+    const otpResult = await requestOtp({
+      purpose: "REGISTRATION",
+      mobile: mobileNormalized,
+      email,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Verification OTP sent to your mobile number",
+      data: otpResult,
+      error: null,
+    });
+  } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({
+        success: false,
+        message: err.message,
+        data: null,
+        error: err.errorCode || "OTP_ERROR",
+      });
+    }
+    next(err);
+  }
+};
+
+const verifyRegistrationOtp = async (req, res, next) => {
+  try {
+    const { mobile, otp } = req.body || {};
+    const result = await verifyOtp({
+      purpose: "REGISTRATION",
+      mobile,
+      otp,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Mobile number verified successfully",
+      data: {
+        verified: true,
+        verificationToken: result.authToken,
+        mobile: result.mobile,
+      },
+      error: null,
+    });
+  } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({
+        success: false,
+        message: err.message,
+        data: null,
+        error: err.errorCode || "OTP_VERIFICATION_FAILED",
+      });
+    }
+    next(err);
+  }
 };
 
 const register = async (req, res, next) => {
   try {
     const incoming = req.body || {};
-    const requiredFields = ["fullName", "email", "mobile", "password"];
-    const missingFields = requiredFields.filter(
-      (f) => incoming[f] === null || incoming[f] === undefined || String(incoming[f]).trim() === ""
-    );
+    const parsed = validateRegistrationFields(incoming);
+    if (parsed.error) {
+      return res.status(parsed.status).json({
+        success: false,
+        message: parsed.message,
+        data: null,
+        error: parsed.error,
+      });
+    }
 
-    if (missingFields.length > 0) {
+    const verificationToken = String(incoming.verificationToken || "").trim();
+    if (!verificationToken) {
       return res.status(400).json({
         success: false,
-        message: "Required fields are missing",
+        message: "Mobile OTP verification is required before completing registration",
         data: null,
-        error: missingFields,
+        error: ["verificationToken"],
       });
     }
 
-    const email = String(incoming.email).trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({
+    const duplicate = await ensureEmailAndMobileUnique({
+      email: parsed.email,
+      rawMobile: parsed.rawMobile,
+      normalizedMobile: parsed.mobile,
+    });
+    if (duplicate) {
+      return res.status(duplicate.status).json({
         success: false,
-        message: "Please provide a valid email address",
+        message: duplicate.message,
         data: null,
-        error: ["email"],
+        error: duplicate.error,
       });
     }
 
-    if (String(incoming.password).length < 8) {
-      return res.status(400).json({
-        success: false,
-        message: "Password must be at least 8 characters long",
-        data: null,
-        error: ["password"],
-      });
-    }
+    await consumeAuthToken({
+      purpose: "REGISTRATION",
+      mobile: parsed.mobile,
+      token: verificationToken,
+    });
 
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      return res.status(409).json({
-        success: false,
-        message: "An account with this email already exists",
-        data: null,
-        error: ["email"],
-      });
-    }
-
-    const passwordHash = await bcrypt.hash(String(incoming.password), 12);
-
-    // Allow only non-privileged user portal roles on public registration — never ADMIN/SUPER_ADMIN
-    const requestedRole = String(incoming.role || "").trim().toUpperCase();
-    const assignedRole = USER_PORTAL_ROLES.includes(requestedRole)
-      ? requestedRole
-      : "ADVOCATE";
-
-    const DEFAULT_DESIGNATION = {
-      ADVOCATE: "Advocate",
-      CLERK: "Clerk",
-      TYPIST: "Typist",
-      STAMP_VENDOR: "Stamp Vendor",
-    };
+    const passwordHash = await bcrypt.hash(parsed.password, 12);
 
     const user = await User.create({
-      fullName: String(incoming.fullName).trim(),
-      email,
-      mobile: String(incoming.mobile).trim(),
+      fullName: parsed.fullName,
+      email: parsed.email,
+      mobile: parsed.mobile,
+      mobileNormalized: parsed.mobile,
       passwordHash,
-      role: assignedRole,
-      accountStatus: "active",
+      requestedRole: parsed.requestedRole,
+      role: parsed.requestedRole,
+      accountStatus: "pending_verification",
+      applicationStatus: "PENDING",
+      isMobileVerified: true,
     });
 
     await UserProfile.create({
       userId: user._id,
       fullName: user.fullName,
-      professionalDesignation: DEFAULT_DESIGNATION[assignedRole] || "Other",
-      enrollmentNumber: incoming.enrollmentNumber
-        ? String(incoming.enrollmentNumber).trim().toUpperCase()
-        : undefined,
-      stateBarCouncil: incoming.stateBarCouncil
-        ? String(incoming.stateBarCouncil).trim()
-        : assignedRole === "ADVOCATE"
-          ? "State Bar Council"
-          : "",
+      professionalDesignation: DEFAULT_DESIGNATION[parsed.requestedRole] || "Other",
       verificationStatus: "incomplete",
     });
 
-    const session = await issueSession(user, req, res);
-
     return res.status(201).json({
       success: true,
-      message: "Registration successful",
-      data: session,
+      message: "Registration application submitted. It is now awaiting Bar Association administration approval.",
+      data: {
+        pendingApproval: true,
+        user: {
+          id: user._id.toString(),
+          fullName: user.fullName,
+          email: user.email,
+          mobile: user.mobile,
+          requestedRole: user.requestedRole,
+          role: user.role,
+          accountStatus: user.accountStatus,
+          applicationStatus: user.applicationStatus,
+          isMobileVerified: user.isMobileVerified,
+        },
+      },
       error: null,
     });
   } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({
+        success: false,
+        message: err.message,
+        data: null,
+        error: err.errorCode || "REGISTRATION_ERROR",
+      });
+    }
     if (err.code === 11000) {
+      const duplicateField = err.keyPattern?.email
+        ? "email"
+        : err.keyPattern?.mobileNormalized
+          ? "mobile"
+          : "account";
       return res.status(409).json({
         success: false,
-        message: "Email or enrollment number already registered",
+        message:
+          duplicateField === "mobile"
+            ? "An account with this mobile number already exists"
+            : duplicateField === "email"
+              ? "An account with this email address already exists"
+              : "Email or mobile number is already registered",
         data: null,
-        error: err.keyValue,
+        error: [duplicateField],
       });
     }
     next(err);
@@ -186,7 +420,7 @@ const loginWithRoles = async (req, res, next, allowedRoles = null) => {
       });
     }
 
-    const email = String(incoming.email).trim().toLowerCase();
+    const email = normalizeEmail(incoming.email);
     const user = await User.findOne({ email }).select("+passwordHash");
 
     if (!user) {
@@ -208,11 +442,32 @@ const loginWithRoles = async (req, res, next, allowedRoles = null) => {
       });
     }
 
+    if (user.accountStatus === "pending_verification") {
+      return res.status(403).json({
+        success: false,
+        message: "Your account is pending administrative approval. You will be able to sign in once approved.",
+        data: { accountStatus: user.accountStatus, requestedRole: user.requestedRole },
+        error: "ACCOUNT_PENDING_APPROVAL",
+      });
+    }
+
+    if (user.accountStatus === "rejected") {
+      const reason = user.approvalMetadata?.rejectionReason || "";
+      return res.status(403).json({
+        success: false,
+        message: reason
+          ? `Your registration was rejected: ${reason}`
+          : "Your registration was rejected by the administration.",
+        data: { accountStatus: user.accountStatus, rejectionReason: reason },
+        error: "ACCOUNT_REJECTED",
+      });
+    }
+
     if (user.accountStatus !== "active") {
       return res.status(403).json({
         success: false,
         message: "Your account is suspended or deactivated",
-        data: null,
+        data: { accountStatus: user.accountStatus },
         error: "ACCOUNT_INACTIVE",
       });
     }
@@ -269,7 +524,6 @@ const refresh = async (req, res, next) => {
       });
     }
 
-    // Reuse detection: if a previously rotated/revoked token is replayed, revoke all tokens for this user
     if (tokenDoc.revokedAt) {
       await RefreshToken.updateMany(
         { userId: tokenDoc.userId, revokedAt: null },
@@ -325,14 +579,7 @@ const refresh = async (req, res, next) => {
       message: "Token refreshed",
       data: {
         accessToken: signAccessToken(user),
-        user: {
-          id: user._id.toString(),
-          fullName: user.fullName,
-          email: user.email,
-          mobile: user.mobile,
-          role: user.role,
-          permissions: resolvePermissions(user.role, user.customPermissions),
-        },
+        user: buildUserPayload(user),
       },
       error: null,
     });
@@ -364,79 +611,155 @@ const logout = async (req, res, next) => {
   }
 };
 
-const forgotPassword = async (req, res, next) => {
+const requestPasswordResetOtp = async (req, res, next) => {
   try {
-    const email = String(req.body?.email || "").trim().toLowerCase();
-    if (!email) {
+    const email = normalizeEmail(req.body?.email);
+    const mobileNormalized = normalizeMobile(req.body?.mobile);
+
+    if (!isValidEmail(email) || !isValidMobile(mobileNormalized)) {
       return res.status(400).json({
         success: false,
-        message: "Email is required",
+        message: "Valid email address and mobile number are required",
         data: null,
-        error: ["email"],
+        error: ["email", "mobile"],
       });
     }
 
-    const user = await User.findOne({ email });
-    let devResetToken = null;
+    // Never expose whether an email/mobile combination exists or its status
+    let otpResult = {
+      otpSent: true,
+      expiresInSeconds: 600,
+      cooldownSeconds: Number(process.env.OTP_RESEND_COOLDOWN_MS) >= 0
+        ? Math.round(Number(process.env.OTP_RESEND_COOLDOWN_MS) / 1000)
+        : 30,
+    };
 
-    if (user) {
-      const rawToken = crypto.randomBytes(32).toString("hex");
-      await PasswordResetToken.create({
+    const user = await User.findOne({ email });
+    const mobileMatches = Boolean(
+      user && normalizeMobile(user.mobileNormalized || user.mobile) === mobileNormalized
+    );
+    const eligibleForReset = Boolean(
+      mobileMatches && !["suspended", "deactivated", "rejected"].includes(user.accountStatus)
+    );
+
+    if (eligibleForReset) {
+      otpResult = await requestOtp({
+        purpose: "PASSWORD_RESET",
+        mobile: mobileNormalized,
+        email: user.email,
         userId: user._id,
-        tokenHash: hashToken(rawToken),
-        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
       });
-      if (process.env.NODE_ENV === "development") {
-        devResetToken = rawToken;
-      }
     }
 
     return res.status(200).json({
       success: true,
-      message: "If an account exists for that email, password reset instructions have been issued.",
-      data: devResetToken ? { devResetToken } : null,
+      message:
+        "If an eligible account matching those details exists, a password reset OTP has been sent to the registered mobile number.",
+      data: otpResult,
       error: null,
     });
   } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({
+        success: false,
+        message: err.message,
+        data: null,
+        error: err.errorCode || "OTP_ERROR",
+      });
+    }
     next(err);
   }
 };
 
-const resetPassword = async (req, res, next) => {
+const verifyPasswordResetOtp = async (req, res, next) => {
   try {
-    const { token, newPassword } = req.body || {};
-    if (!token || !newPassword || String(newPassword).length < 8) {
+    const email = normalizeEmail(req.body?.email);
+    const mobileNormalized = normalizeMobile(req.body?.mobile);
+    const otp = String(req.body?.otp || "").trim();
+
+    if (!isValidEmail(email) || !isValidMobile(mobileNormalized) || !otp) {
       return res.status(400).json({
         success: false,
-        message: "Valid reset token and a new password (min 8 characters) are required",
+        message: "Email, mobile number, and OTP are required",
         data: null,
-        error: ["token", "newPassword"],
+        error: ["email", "mobile", "otp"],
       });
     }
 
-    const resetDoc = await PasswordResetToken.findOne({
-      tokenHash: hashToken(String(token)),
-      usedAt: null,
-      expiresAt: { $gt: new Date() },
+    const result = await verifyOtp({
+      purpose: "PASSWORD_RESET",
+      mobile: mobileNormalized,
+      email,
+      otp,
     });
 
-    if (!resetDoc) {
+    return res.status(200).json({
+      success: true,
+      message: "OTP verified successfully",
+      data: {
+        verified: true,
+        resetAuthorizationToken: result.authToken,
+        email: result.email,
+        mobile: result.mobile,
+      },
+      error: null,
+    });
+  } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({
+        success: false,
+        message: err.message,
+        data: null,
+        error: err.errorCode || "OTP_VERIFICATION_FAILED",
+      });
+    }
+    next(err);
+  }
+};
+
+const resetPasswordWithOtp = async (req, res, next) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const mobileNormalized = normalizeMobile(req.body?.mobile);
+    const resetAuthorizationToken = String(req.body?.resetAuthorizationToken || "").trim();
+    const newPassword = String(req.body?.newPassword || "");
+
+    if (!isValidEmail(email) || !isValidMobile(mobileNormalized) || !resetAuthorizationToken || newPassword.length < 8) {
       return res.status(400).json({
         success: false,
-        message: "Invalid or expired password reset token",
+        message: "Valid verification token, email, mobile number, and new password (min 8 characters) are required",
         data: null,
-        error: "INVALID_RESET_TOKEN",
+        error: ["resetAuthorizationToken", "newPassword"],
       });
     }
 
-    const passwordHash = await bcrypt.hash(String(newPassword), 12);
-    await User.updateOne({ _id: resetDoc.userId }, { $set: { passwordHash } });
-    resetDoc.usedAt = new Date();
-    await resetDoc.save();
+    const consumed = await consumeAuthToken({
+      purpose: "PASSWORD_RESET",
+      mobile: mobileNormalized,
+      email,
+      token: resetAuthorizationToken,
+    });
 
-    // Revoke all existing sessions on password reset
+    const user = await User.findById(consumed.userId || null) || await User.findOne({ email });
+    if (!user || user.email !== email || normalizeMobile(user.mobileNormalized || user.mobile) !== mobileNormalized) {
+      return res.status(400).json({
+        success: false,
+        message: "Account verification mismatch",
+        data: null,
+        error: "ACCOUNT_MATCH_FAILED",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    user.passwordHash = passwordHash;
+    if (!user.mobileNormalized) {
+      user.mobileNormalized = mobileNormalized;
+    }
+    user.isMobileVerified = true;
+    await user.save();
+
     await RefreshToken.updateMany(
-      { userId: resetDoc.userId, revokedAt: null },
+      { userId: user._id, revokedAt: null },
       { $set: { revokedAt: new Date() } }
     );
 
@@ -447,6 +770,14 @@ const resetPassword = async (req, res, next) => {
       error: null,
     });
   } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({
+        success: false,
+        message: err.message,
+        data: null,
+        error: err.errorCode || "PASSWORD_RESET_ERROR",
+      });
+    }
     next(err);
   }
 };
@@ -460,131 +791,6 @@ const getMe = async (req, res) => {
     },
     error: null,
   });
-};
-
-const requestOtp = async (req, res, next) => {
-  try {
-    const email = String(req.body?.email || "").trim().toLowerCase();
-    const purpose = ["email_verification", "login_verification", "password_reset"].includes(req.body?.purpose)
-      ? req.body.purpose
-      : "email_verification";
-
-    if (!email) {
-      return res.status(400).json({
-        success: false,
-        message: "Email is required",
-        data: null,
-        error: ["email"],
-      });
-    }
-
-    const user = await User.findOne({ email });
-    let devOtp = null;
-
-    if (user && user.accountStatus === "active") {
-      await OtpToken.updateMany(
-        { userId: user._id, purpose, usedAt: null },
-        { $set: { usedAt: new Date() } }
-      );
-      const rawOtp = String(crypto.randomInt(100000, 999999));
-      await OtpToken.create({
-        userId: user._id,
-        purpose,
-        otpHash: hashToken(`${user._id.toString()}:${purpose}:${rawOtp}`),
-        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-      });
-      if (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
-        devOtp = rawOtp;
-      }
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "If an eligible account exists, a verification OTP has been issued.",
-      data: devOtp ? { devOtp, purpose } : null,
-      error: null,
-    });
-  } catch (err) {
-    next(err);
-  }
-};
-
-const verifyOtp = async (req, res, next) => {
-  try {
-    const email = String(req.body?.email || "").trim().toLowerCase();
-    const otp = String(req.body?.otp || "").trim();
-    const purpose = ["email_verification", "login_verification", "password_reset"].includes(req.body?.purpose)
-      ? req.body.purpose
-      : "email_verification";
-
-    if (!email || !otp) {
-      return res.status(400).json({
-        success: false,
-        message: "Email and OTP are required",
-        data: null,
-        error: ["email", "otp"],
-      });
-    }
-
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid or expired OTP",
-        data: null,
-        error: "INVALID_OTP",
-      });
-    }
-
-    const otpDoc = await OtpToken.findOne({
-      userId: user._id,
-      purpose,
-      usedAt: null,
-      expiresAt: { $gt: new Date() },
-    }).sort({ createdAt: -1 });
-
-    if (!otpDoc || otpDoc.attempts >= 5) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid or expired OTP",
-        data: null,
-        error: "INVALID_OTP",
-      });
-    }
-
-    const expectedHash = hashToken(`${user._id.toString()}:${purpose}:${otp}`);
-    if (otpDoc.otpHash !== expectedHash) {
-      otpDoc.attempts += 1;
-      await otpDoc.save();
-      return res.status(400).json({
-        success: false,
-        message: "Invalid or expired OTP",
-        data: null,
-        error: "INVALID_OTP",
-      });
-    }
-
-    otpDoc.usedAt = new Date();
-    await otpDoc.save();
-
-    if (purpose === "email_verification" && !user.isEmailVerified) {
-      user.isEmailVerified = true;
-      await user.save();
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "OTP verified successfully",
-      data: {
-        verified: true,
-        purpose,
-        isEmailVerified: user.isEmailVerified,
-      },
-      error: null,
-    });
-  } catch (err) {
-    next(err);
-  }
 };
 
 const getActiveSessions = async (req, res, next) => {
@@ -638,16 +844,17 @@ const revokeSession = async (req, res, next) => {
 };
 
 export {
+  requestRegistrationOtp,
+  verifyRegistrationOtp,
   register,
   login,
   adminLogin,
   refresh,
   logout,
-  forgotPassword,
-  resetPassword,
+  requestPasswordResetOtp,
+  verifyPasswordResetOtp,
+  resetPasswordWithOtp,
   getMe,
-  requestOtp,
-  verifyOtp,
   getActiveSessions,
   revokeSession,
 };

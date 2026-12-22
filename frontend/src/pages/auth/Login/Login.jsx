@@ -1,89 +1,128 @@
-import { useState } from "react";
-// import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PATHS } from "../../../constants/paths.js";
-import { ADMIN_ROLES } from "../../../constants/roles.js";
+import { ADMIN_ROLES, getDashboardPathForRole } from "../../../constants/roles.js";
 import { useAuth } from "../../../hooks/useAuth.js";
 import styles from "../AuthPages.module.css";
-// import modalStyles from "./LoginModal.module.css";
 
-const Login = ({ onClose, onSwitch }) => {
+const Login = ({ embedded = false, initialSuccess = "", onClose, onSwitch }) => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from?.pathname;
-  // const isModal = Boolean(onClose);
 
   const [form, setForm] = useState({ email: "", password: "" });
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const [errorState, setErrorState] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(
+    initialSuccess || location.state?.resetSuccessMessage || ""
+  );
 
-  // useEffect(() => {
-  //   if (!isModal) return;
-
-  //   const handleKeyDown = (e) => {
-  //     if (e.key === "Escape") onClose();
-  //   };
-
-  //   document.addEventListener("keydown", handleKeyDown);
-  //   return () => document.removeEventListener("keydown", handleKeyDown);
-  // }, [isModal, onClose]);
+  useEffect(() => {
+    if (initialSuccess) {
+      setSuccessMsg(initialSuccess);
+    }
+  }, [initialSuccess]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSuccessMsg("");
+    if (!form.email.trim() || !form.password) {
+      setErrorState({
+        code: "VALIDATION",
+        title: "",
+        message: "Please enter both your email and password.",
+      });
+      return;
+    }
+
     setSubmitting(true);
-    setError("");
+    setErrorState(null);
 
     try {
-      const user = await login(form);
+      const user = await login({
+        email: form.email.trim(),
+        password: form.password,
+      });
 
-      if (from) {
-        navigate(from, { replace: true });
-      } else if (ADMIN_ROLES.includes(user.role)) {
-        navigate(PATHS.ADMIN_DASHBOARD, { replace: true });
-      } else {
-        navigate(PATHS.USER_DASHBOARD, { replace: true });
-      }
-
-      onClose?.();
+      const targetPath =
+        from && !ADMIN_ROLES.includes(user.role)
+          ? from
+          : getDashboardPathForRole(user.role);
+      navigate(targetPath, { replace: true });
     } catch (err) {
-      setError(err.message || "Invalid email or password.");
+      const code = err.error || "";
+      if (code === "ACCOUNT_PENDING_APPROVAL") {
+        setErrorState({
+          code,
+          title: "Account Pending Administrative Approval",
+          message:
+            err.message ||
+            "Your registration application is currently awaiting Bar Association administration approval.",
+        });
+      } else if (code === "ACCOUNT_REJECTED") {
+        setErrorState({
+          code,
+          title: "Registration Rejected",
+          message: err.message || "Your registration application was rejected.",
+        });
+      } else if (code === "ACCOUNT_INACTIVE") {
+        setErrorState({
+          code,
+          title: "Account Unavailable",
+          message: err.message || "Your account is currently suspended or deactivated.",
+        });
+      } else {
+        setErrorState({
+          code: "AUTH_FAILED",
+          title: "",
+          message: err.message || "Invalid email or password.",
+        });
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
-  const content = (
-    <div className={styles.authCard}>
-      {/* {isModal && (
-        <button
-          type="button"
-          className={modalStyles.closeButton}
-          onClick={onClose}
-          aria-label="Close login"
-        >
-          &times;
-        </button>
-      )} */}
+  const formContent = (
+    <>
+      {!embedded && (
+        <div className={styles.cardHeader}>
+          <h1>Login</h1>
+        </div>
+      )}
 
-      {/* <span className="kicker">Member Portal Access</span> */}
-      <h1 id="auth-modal-title">User Sign In</h1>
-      {/* 
-      <p className={styles.subtitle}>
-        Access your Bar profile, membership card, fee receipts, and uploaded documents.
-      </p> */}
+      <form className={styles.form} onSubmit={handleSubmit} noValidate>
+        {successMsg && (
+          <div className={styles.successBox} role="status">
+            {successMsg}
+          </div>
+        )}
 
-      <form className={styles.form} onSubmit={handleSubmit}>
-        {error && <div className={styles.errorBox}>{error}</div>}
+        {errorState && (
+          <div
+            className={
+              errorState.code === "ACCOUNT_PENDING_APPROVAL"
+                ? styles.warningBox
+                : styles.errorBox
+            }
+            role="alert"
+          >
+            {errorState.title && <strong>{errorState.title}</strong>}
+            <span>{errorState.message}</span>
+          </div>
+        )}
 
         <div className={styles.fieldGroup}>
-          <label htmlFor="login-email">Registered Email</label>
+          <label htmlFor="login-email">Email</label>
           <input
             id="login-email"
             className="field"
             type="email"
             required
             autoComplete="email"
+            placeholder="you@example.com"
             value={form.email}
             onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
           />
@@ -91,86 +130,66 @@ const Login = ({ onClose, onSwitch }) => {
 
         <div className={styles.fieldGroup}>
           <label htmlFor="login-password">Password</label>
-          <input
-            id="login-password"
-            className="field"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={form.password}
-            onChange={(e) =>
-              setForm((p) => ({ ...p, password: e.target.value }))
-            }
-          />
+          <div className={styles.passwordWrap}>
+            <input
+              id="login-password"
+              className="field"
+              type={showPassword ? "text" : "password"}
+              required
+              autoComplete="current-password"
+              placeholder="Enter password"
+              value={form.password}
+              onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
+            />
+            <button
+              type="button"
+              className={styles.togglePwdBtn}
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
         </div>
 
         <button type="submit" className="btn btn-primary" disabled={submitting}>
-          {submitting ? "Signing In..." : "Sign In to User Portal"}
+          {submitting ? "Logging in..." : "Login"}
         </button>
       </form>
 
       <div className={styles.linksRow}>
-        <Link to={PATHS.FORGOT_PASSWORD} onClick={onClose}>
-          Forgot Password?
-        </Link>
+        {onSwitch ? (
+          <button type="button" onClick={() => onSwitch("forgot")}>
+            Forgot Password?
+          </button>
+        ) : (
+          <Link to={PATHS.FORGOT_PASSWORD}>Forgot Password?</Link>
+        )}
 
         {onSwitch ? (
-          <a
-            href={PATHS.SIGNUP}
-            onClick={(e) => {
-              e.preventDefault();
-              onSwitch("signup");
-            }}
-          >
-            New Advocate? Register →
-          </a>
+          <button type="button" onClick={() => onSwitch("signup")}>
+            New user? Signup &rarr;
+          </button>
         ) : (
-          <Link to={PATHS.SIGNUP}>New Advocate? Register →</Link>
+          <Link to={PATHS.SIGNUP}>New user? Signup &rarr;</Link>
         )}
       </div>
 
       <div className={styles.linksRow} style={{ marginTop: 10 }}>
-        {onSwitch ? (
-          <a
-            href={PATHS.ADMIN_LOGIN}
-            onClick={(e) => {
-              e.preventDefault();
-              onSwitch("admin");
-            }}
-          >
-            Administrator Sign In
-          </a>
-        ) : (
-          <Link to={PATHS.ADMIN_LOGIN}>Administrator Sign In</Link>
-        )}
+        <Link to={PATHS.ADMIN_LOGIN} onClick={onClose}>
+          Administrator Sign In
+        </Link>
       </div>
-    </div>
+    </>
   );
 
-  // if (!isModal) {
-  //   return <div className={styles.authPage}>{content}</div>;
-  // }
+  if (embedded) return formContent;
 
-  // return (
-  //   <div
-  //     className={modalStyles.overlay}
-  //     onMouseDown={(e) => {
-  //       if (e.target === e.currentTarget) onClose();
-  //     }}
-  //   >
-  //     <div
-  //       className={modalStyles.modal}
-  //       role="dialog"
-  //       aria-modal="true"
-  //       aria-labelledby="login-modal-title"
-  //     >
-  //       {content}
-  //     </div>
-  //   </div>
-  // );
-  if (onClose) return content;
-
-return <div className={styles.authPage}>{content}</div>;
+  return (
+    <div className={styles.authPage}>
+      <div className={styles.authCard}>{formContent}</div>
+    </div>
+  );
 };
 
 export default Login;

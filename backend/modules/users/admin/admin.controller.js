@@ -5,6 +5,22 @@ import { RefreshToken } from "../../auth/auth.model.js";
 import { AuditLog } from "../../admin/admin.model.js";
 
 const ALLOWED_ACCOUNT_STATUSES = ["pending_verification", "active", "rejected", "suspended", "deactivated"];
+const APPROVED_USER_STATUSES = ["active", "suspended", "deactivated"];
+const DESIGNATION_BY_ROLE = {
+  ADVOCATE: "Advocate",
+  CLERK: "Clerk",
+  TYPIST: "Typist",
+  STAMP_VENDOR: "Stamp Vendor",
+};
+
+const resolveApplicationStatus = (user) => {
+  if (user.applicationStatus && user.applicationStatus !== "NONE") {
+    return user.applicationStatus;
+  }
+  if (user.accountStatus === "pending_verification") return "PENDING";
+  if (user.accountStatus === "rejected") return "REJECTED";
+  return "APPROVED";
+};
 
 const enrichUserRecords = async (users) => {
   const userIds = users.map((u) => u._id);
@@ -35,42 +51,6 @@ const enrichUserRecords = async (users) => {
   });
 };
 
-const queryUsersPaginated = async ({ pageQuery, limitQuery, searchQuery, roleQuery, statusQuery, fixedStatus = null }) => {
-  const page = Math.max(1, Number(pageQuery) || 1);
-  const limit = Math.min(50, Math.max(1, Number(limitQuery) || 12));
-  const search = String(searchQuery || "").trim();
-  const role = String(roleQuery || "").trim();
-  const status = fixedStatus || String(statusQuery || "").trim();
-
-  const filter = {};
-  if (role && role !== "all") filter.role = role;
-  if (status && status !== "all") filter.accountStatus = status;
-  if (search) {
-    filter.$or = [
-      { fullName: { $regex: search, $options: "i" } },
-      { email: { $regex: search, $options: "i" } },
-      { mobile: { $regex: search, $options: "i" } },
-    ];
-  }
-
-  const [users, total] = await Promise.all([
-    User.find(filter)
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean(),
-    User.countDocuments(filter),
-  ]);
-
-  const enriched = await enrichUserRecords(users);
-  return {
-    users: enriched,
-    total,
-    page,
-    totalPages: Math.ceil(total / limit) || 1,
-  };
-};
-
 const revokeUserSessions = async (userId) => {
   await RefreshToken.updateMany(
     { userId, revokedAt: null },
@@ -91,18 +71,49 @@ const checkAdminTargetGuard = (target, actor) => {
 
 const getAllUsers = async (req, res, next) => {
   try {
-    const data = await queryUsersPaginated({
-      pageQuery: req.query.page,
-      limitQuery: req.query.limit,
-      searchQuery: req.query.search,
-      roleQuery: req.query.role,
-      statusQuery: req.query.status,
-    });
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 12));
+    const search = String(req.query.search || "").trim();
+    const role = String(req.query.role || "").trim();
+    const status = String(req.query.status || "").trim();
+
+    // Admin -> Users displays approved/active user accounts only, keeping pending/rejected applications separate
+    const filter = {
+      accountStatus:
+        status && APPROVED_USER_STATUSES.includes(status)
+          ? status
+          : { $in: APPROVED_USER_STATUSES },
+    };
+
+    if (role && role !== "all") filter.role = role;
+    if (search) {
+      filter.$or = [
+        { fullName: { $regex: search, $options: "i" } },
+        { email: { $regex: search, $options: "i" } },
+        { mobile: { $regex: search, $options: "i" } },
+      ];
+    }
+
+    const [users, total] = await Promise.all([
+      User.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      User.countDocuments(filter),
+    ]);
+
+    const enriched = await enrichUserRecords(users);
 
     return res.status(200).json({
       success: true,
       message: "Users retrieved successfully",
-      data,
+      data: {
+        users: enriched,
+        total,
+        page,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
       error: null,
     });
   } catch (err) {
@@ -110,20 +121,109 @@ const getAllUsers = async (req, res, next) => {
   }
 };
 
-const getPendingRegistrations = async (req, res, next) => {
+const getRegistrationApplications = async (req, res, next) => {
   try {
-    const data = await queryUsersPaginated({
-      pageQuery: req.query.page,
-      limitQuery: req.query.limit,
-      searchQuery: req.query.search,
-      roleQuery: req.query.role,
-      fixedStatus: "pending_verification",
-    });
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+    const search = String(req.query.search || "").trim();
+    const role = String(req.query.role || "").trim();
+    const status = String(req.query.status || "all").trim().toUpperCase();
+
+    const conditions = [
+      {
+        $or: [
+          { applicationStatus: { $in: ["PENDING", "APPROVED", "REJECTED"] } },
+          { accountStatus: { $in: ["pending_verification", "rejected"] } },
+        ],
+      },
+    ];
+
+    if (status === "PENDING") {
+      conditions.push({
+        $or: [{ applicationStatus: "PENDING" }, { accountStatus: "pending_verification" }],
+      });
+    } else if (status === "APPROVED") {
+      conditions.push({ applicationStatus: "APPROVED" });
+    } else if (status === "REJECTED") {
+      conditions.push({
+        $or: [{ applicationStatus: "REJECTED" }, { accountStatus: "rejected" }],
+      });
+    }
+
+    if (role && role !== "all") {
+      conditions.push({ $or: [{ requestedRole: role }, { role }] });
+    }
+
+    if (search) {
+      conditions.push({
+        $or: [
+          { fullName: { $regex: search, $options: "i" } },
+          { email: { $regex: search, $options: "i" } },
+          { mobile: { $regex: search, $options: "i" } },
+        ],
+      });
+    }
+
+    const filter = conditions.length === 1 ? conditions[0] : { $and: conditions };
+
+    const [rows, total] = await Promise.all([
+      User.find(filter)
+        .populate("approvalMetadata.reviewedBy", "fullName email role")
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      User.countDocuments(filter),
+    ]);
+
+    const enriched = await enrichUserRecords(rows);
+    const applications = enriched.map((u) => ({
+      ...u,
+      applicationStatus: resolveApplicationStatus(u),
+    }));
 
     return res.status(200).json({
       success: true,
-      message: "Pending user registrations retrieved successfully",
-      data,
+      message: "User registration applications retrieved successfully",
+      data: {
+        applications,
+        total,
+        page,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+      error: null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getRegistrationApplicationById = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.params.id)
+      .populate("approvalMetadata.reviewedBy", "fullName email role")
+      .lean();
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "Registration application not found",
+        data: null,
+        error: "NOT_FOUND",
+      });
+    }
+
+    const profile = await UserProfile.findOne({ userId: user._id }).lean();
+
+    return res.status(200).json({
+      success: true,
+      message: "Registration application details retrieved",
+      data: {
+        application: {
+          ...user,
+          applicationStatus: resolveApplicationStatus(user),
+        },
+        profile: profile || null,
+      },
       error: null,
     });
   } catch (err) {
@@ -182,7 +282,35 @@ const approveRegistration = async (req, res, next) => {
     }
 
     const previousStatus = target.accountStatus;
+    const previousRole = target.role;
+
+    const requestedApprovedRole = req.body?.approvedRole || req.body?.role;
+    let resolvedRole = target.requestedRole || target.role || "ADVOCATE";
+
+    if (requestedApprovedRole) {
+      const normalizedRole = String(requestedApprovedRole).trim().toUpperCase();
+      if (!USER_ROLES.includes(normalizedRole)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid role specified for approval",
+          data: null,
+          error: ["approvedRole"],
+        });
+      }
+      if (ADMIN_PORTAL_ROLES.includes(normalizedRole) && req.user.role !== "SUPER_ADMIN") {
+        return res.status(403).json({
+          success: false,
+          message: "Only Super Admin can assign administrative roles",
+          data: null,
+          error: "FORBIDDEN",
+        });
+      }
+      resolvedRole = normalizedRole;
+    }
+
+    target.role = resolvedRole;
     target.accountStatus = "active";
+    target.applicationStatus = "APPROVED";
     target.approvalMetadata = {
       reviewedBy: req.user.id,
       reviewedAt: new Date(),
@@ -190,13 +318,27 @@ const approveRegistration = async (req, res, next) => {
     };
     await target.save();
 
+    if (DESIGNATION_BY_ROLE[resolvedRole]) {
+      await UserProfile.updateOne(
+        { userId: target._id },
+        { $set: { professionalDesignation: DESIGNATION_BY_ROLE[resolvedRole] } }
+      );
+    }
+
     await AuditLog.create({
       actorId: req.user.id,
       actorRole: req.user.role,
       action: "USER_REGISTRATION_APPROVED",
       targetCollection: "users",
       targetId: target._id.toString(),
-      changesSummary: { previousStatus, nextStatus: "active" },
+      changesSummary: {
+        previousStatus,
+        nextStatus: "active",
+        applicationStatus: "APPROVED",
+        previousRole,
+        requestedRole: target.requestedRole,
+        approvedRole: resolvedRole,
+      },
       ipAddress: req.ip || "",
     });
 
@@ -245,6 +387,7 @@ const rejectRegistration = async (req, res, next) => {
 
     const previousStatus = target.accountStatus;
     target.accountStatus = "rejected";
+    target.applicationStatus = "REJECTED";
     target.approvalMetadata = {
       reviewedBy: req.user.id,
       reviewedAt: new Date(),
@@ -260,7 +403,12 @@ const rejectRegistration = async (req, res, next) => {
       action: "USER_REGISTRATION_REJECTED",
       targetCollection: "users",
       targetId: target._id.toString(),
-      changesSummary: { previousStatus, nextStatus: "rejected", reason },
+      changesSummary: {
+        previousStatus,
+        nextStatus: "rejected",
+        applicationStatus: "REJECTED",
+        reason,
+      },
       ipAddress: req.ip || "",
     });
 
@@ -521,7 +669,8 @@ const adminUpdateDirectoryStatus = async (req, res, next) => {
 
 export {
   getAllUsers,
-  getPendingRegistrations,
+  getRegistrationApplications,
+  getRegistrationApplicationById,
   getUserById,
   approveRegistration,
   rejectRegistration,

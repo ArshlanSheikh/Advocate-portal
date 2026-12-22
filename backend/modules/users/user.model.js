@@ -33,10 +33,21 @@ const userSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    mobileNormalized: {
+      type: String,
+      default: "",
+      trim: true,
+      index: true,
+    },
     passwordHash: {
       type: String,
       required: true,
       select: false,
+    },
+    requestedRole: {
+      type: String,
+      enum: [...USER_PORTAL_ROLES, null],
+      default: null,
     },
     role: {
       type: String,
@@ -52,6 +63,12 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: ["pending_verification", "active", "rejected", "suspended", "deactivated"],
       default: "active",
+      index: true,
+    },
+    applicationStatus: {
+      type: String,
+      enum: ["NONE", "PENDING", "APPROVED", "REJECTED"],
+      default: "NONE",
       index: true,
     },
     approvalMetadata: {
@@ -74,12 +91,28 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    isMobileVerified: {
+      type: Boolean,
+      default: false,
+    },
     lastLoginAt: {
       type: Date,
       default: null,
     },
   },
   { timestamps: true }
+);
+
+// Enforces unique mobile numbers for verified registrations while preserving legacy seeded rows
+userSchema.index(
+  { mobileNormalized: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      isMobileVerified: true,
+      mobileNormalized: { $type: "string", $gt: "" },
+    },
+  }
 );
 
 const User = mongoose.model("User", userSchema);

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { PATHS } from "../../../constants/paths.js";
+import { useAuth } from "../../../hooks/useAuth.js";
 import { useFetch } from "../../../hooks/useFetch.js";
 import { publicService } from "../../../services/publicService.js";
 import Loader from "../../../components/common/Loader/Loader.jsx";
@@ -37,6 +38,7 @@ const FALLBACK_TIERS = [
 ];
 
 const MembershipInfo = () => {
+  const { isAuthenticated, openAuthModal } = useAuth();
   const { data, loading } = useFetch((signal) => publicService.getMembershipCategories(signal), []);
   const tiers =
     data?.categories?.length > 0
@@ -88,9 +90,22 @@ const MembershipInfo = () => {
                       </ul>
                     )}
                   </div>
-                  <Link to={PATHS.SIGNUP} className="btn btn-primary">
-                    Apply Online &rarr;
-                  </Link>
+                  {isAuthenticated ? (
+                    <Link to={PATHS.USER_MEMBERSHIP} className="btn btn-primary">
+                      Apply Online &rarr;
+                    </Link>
+                  ) : (
+                    <a
+                      href={PATHS.SIGNUP}
+                      className="btn btn-primary"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        openAuthModal("signup");
+                      }}
+                    >
+                      Apply Online &rarr;
+                    </a>
+                  )}
                 </article>
               ))}
             </div>
@@ -105,12 +120,34 @@ const MembershipInfo = () => {
               3. Submit Category Application &bull; 4. Settle Fees Online &amp; Download Official Receipt.
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <Link to={PATHS.SIGNUP} className="btn btn-primary btn-sm">
-                Register New Member
-              </Link>
-              <Link to={PATHS.LOGIN} className="btn btn-outline btn-sm">
-                Existing Member Sign In
-              </Link>
+              {isAuthenticated ? (
+                <Link to={PATHS.USER_MEMBERSHIP} className="btn btn-primary btn-sm">
+                  Go to Membership Portal
+                </Link>
+              ) : (
+                <>
+                  <a
+                    href={PATHS.SIGNUP}
+                    className="btn btn-primary btn-sm"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      openAuthModal("signup");
+                    }}
+                  >
+                    Register New Member
+                  </a>
+                  <a
+                    href={PATHS.LOGIN}
+                    className="btn btn-outline btn-sm"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      openAuthModal("login");
+                    }}
+                  >
+                    Existing Member Sign In
+                  </a>
+                </>
+              )}
             </div>
           </div>
         </div>

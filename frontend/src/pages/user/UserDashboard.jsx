@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { PATHS } from "../../constants/paths.js";
+import { ROLE_DASHBOARD_CONFIG, ROLE_LABELS } from "../../constants/roles.js";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useFetch } from "../../hooks/useFetch.js";
 import { userService } from "../../services/userService.js";
@@ -21,13 +22,18 @@ const UserDashboard = () => {
   const membership = data?.membership;
   const latestNotices = STATIC_NOTICES.slice(0, 4);
   const upcomingEvents = data?.upcomingEvents || [];
+  const portalMeta = ROLE_DASHBOARD_CONFIG[user?.role];
+  const roleLabel = ROLE_LABELS[user?.role] || user?.role || "User";
 
   return (
     <div>
       <div className={styles.pageHeader}>
         <div>
           <h1>Welcome, {user?.fullName || "User"}</h1>
-          <p>Overview of your user profile, Bar standing, dues, and official notices.</p>
+          <p>
+            <strong>{roleLabel}</strong> &bull;{" "}
+            {portalMeta?.subtitle || "Overview of your user profile, Bar standing, dues, and official notices."}
+          </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <Link to={PATHS.USER_PROFILE} className="btn btn-sm btn-outline">

@@ -2,6 +2,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import connectDB from "./config/db.js";
 import User from "./modules/users/user.model.js";
+import { normalizeMobile } from "./modules/otp/otp.service.js";
 import UserProfile from "./modules/users/userProfile.model.js";
 import { MembershipCategory, Membership } from "./modules/memberships/membership.model.js";
 import CommitteeMember from "./modules/committee/committee.model.js";
@@ -99,16 +100,28 @@ export const seedDatabase = async () => {
   let superAdmin = null;
   for (const acc of roleAccounts) {
     let existing = await User.findOne({ email: acc.email });
+    const mobileNormalized = normalizeMobile(acc.mobile);
+    const conflictingMobile = await User.exists({
+      mobileNormalized,
+      isMobileVerified: true,
+      ...(existing ? { _id: { $ne: existing._id } } : {}),
+    });
     if (!existing) {
       existing = await User.create({
         fullName: acc.fullName,
         email: acc.email,
         mobile: acc.mobile,
+        mobileNormalized,
         passwordHash: await bcrypt.hash(acc.passwordPlain, 12),
         role: acc.role,
         accountStatus: "active",
         isEmailVerified: true,
+        isMobileVerified: !conflictingMobile,
       });
+    } else if (!existing.mobileNormalized) {
+      existing.mobileNormalized = mobileNormalized;
+      if (!conflictingMobile) existing.isMobileVerified = true;
+      await existing.save();
     }
     if (acc.designation && !(await UserProfile.exists({ userId: existing._id }))) {
       await UserProfile.create({
@@ -206,15 +219,23 @@ export const seedDatabase = async () => {
   const memberHash = await bcrypt.hash("Member@12345", 12);
   for (const adv of sampleAdvocates) {
     let user = await User.findOne({ email: adv.email });
+    const advMobileNormalized = normalizeMobile(adv.mobile);
+    const conflictingMobile = await User.exists({
+      mobileNormalized: advMobileNormalized,
+      isMobileVerified: true,
+      ...(user ? { _id: { $ne: user._id } } : {}),
+    });
     if (!user) {
       user = await User.create({
         fullName: adv.fullName,
         email: adv.email,
         mobile: adv.mobile,
+        mobileNormalized: advMobileNormalized,
         passwordHash: memberHash,
         role: "ADVOCATE",
         accountStatus: "active",
         isEmailVerified: true,
+        isMobileVerified: !conflictingMobile,
       });
 
       await UserProfile.create({

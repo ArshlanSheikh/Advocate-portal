@@ -14,10 +14,9 @@ export const PATHS = {
   MEMBERSHIP_INFO: "/membership",
   CONTACT: "/contact",
 
-  LOGIN: "/login",
-  SIGNUP: "/register",
-  FORGOT_PASSWORD: "/forgot-password",
-  RESET_PASSWORD: "/reset-password",
+  LOGIN: "/auth/login",
+  SIGNUP: "/auth/signup",
+  FORGOT_PASSWORD: "/auth/forgot-password",
   ADMIN_LOGIN: "/admin/login",
 
   USER_DASHBOARD: "/user/dashboard",

@@ -1,7 +1,8 @@
 import express from "express";
 import {
   getAllUsers,
-  getPendingRegistrations,
+  getRegistrationApplications,
+  getRegistrationApplicationById,
   getUserById,
   approveRegistration,
   rejectRegistration,
@@ -23,12 +24,15 @@ router.patch(
   adminUpdateDirectoryStatus
 );
 
-// Registration approval & account governance
-router.get("/pending", authenticate, requirePermission("user:read_all"), getPendingRegistrations);
+// User registration application workflow (Admin -> Applications -> User Registration Applications)
+router.get("/applications", authenticate, requirePermission("user:read_all"), getRegistrationApplications);
+router.get("/applications/:id", authenticate, requirePermission("user:read_all"), getRegistrationApplicationById);
+router.patch("/applications/:id/approve", authenticate, requirePermission("user:manage_status"), approveRegistration);
+router.patch("/applications/:id/reject", authenticate, requirePermission("user:manage_status"), rejectRegistration);
+
+// Approved user governance (Admin -> Users)
 router.get("/", authenticate, requirePermission("user:read_all"), getAllUsers);
 router.get("/:id", authenticate, requirePermission("user:read_all"), getUserById);
-router.patch("/:id/approve", authenticate, requirePermission("user:manage_status"), approveRegistration);
-router.patch("/:id/reject", authenticate, requirePermission("user:manage_status"), rejectRegistration);
 router.patch("/:id/status", authenticate, requirePermission("user:manage_status"), updateUserStatus);
 router.patch("/:id/role", authenticate, requirePermission("user:manage_roles"), updateUserRole);
 

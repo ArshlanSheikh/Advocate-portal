@@ -9,11 +9,13 @@ process.env.JWT_ACCESS_SECRET = "test_access_secret_key_for_unit_integration_tes
 process.env.JWT_REFRESH_SECRET = "test_refresh_secret_key_for_unit_integration_tests";
 process.env.PAYMENT_MODE = "sandbox";
 process.env.RAZORPAY_KEY_SECRET = "test_rzp_secret_12345";
+process.env.OTP_RESEND_COOLDOWN_MS = "0";
 
 import app from "../app.js";
 import connectDB from "../config/db.js";
 import { seedDatabase } from "../seed.js";
 import User from "../modules/users/user.model.js";
+import OtpToken from "../modules/otp/otp.model.js";
 import { MembershipCategory } from "../modules/memberships/membership.model.js";
 import {
   RATE_LIMIT_SETTINGS,
@@ -61,30 +63,175 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     assert.equal(res.body.data.gallery.length, 7);
   });
 
-  it("POST /api/v1/auth/register enforces ADVOCATE even if client passes SUPER_ADMIN", async () => {
-    const res = await request(app).post("/api/v1/auth/register").send({
+  it("Registration requires OTP verification, allows only public roles, enforces email/mobile uniqueness, and sets pending_verification without issuing tokens", async () => {
+    defaultRateLimitStore.clear();
+
+    // 1. Reject disallowed admin role at registration submission (after OTP or directly)
+    const badRoleRes = await request(app).post("/api/v1/auth/register").send({
+      fullName: "Bad Role Applicant",
+      email: "badrole@example.com",
+      mobile: "9876543210",
+      password: "Password@123",
+      requestedRole: "SUPER_ADMIN",
+      verificationToken: "dummy",
+    });
+    assert.equal(badRoleRes.status, 400);
+
+    // 2. Reject registration without OTP verification token
+    const noTokenRes = await request(app).post("/api/v1/auth/register").send({
+      fullName: "No OTP Applicant",
+      email: "nootp@example.com",
+      mobile: "9876543210",
+      password: "Password@123",
+      requestedRole: "ADVOCATE",
+    });
+    assert.equal(noTokenRes.status, 400);
+
+    // 3. Reject duplicate seeded email before issuing OTP
+    const dupSeedEmail = await request(app).post("/api/v1/auth/register/request-otp").send({
+      email: "clerk@districtbarassociation.org",
+      mobile: "9998887771",
+    });
+    assert.equal(dupSeedEmail.status, 409);
+
+    // 4. Reject duplicate normalized seeded mobile (+91 / formatting variation)
+    const dupSeedMobile = await request(app).post("/api/v1/auth/register/request-otp").send({
+      email: "uniqueemail1@example.com",
+      mobile: "07552489102",
+    });
+    assert.equal(dupSeedMobile.status, 409);
+
+    // 5. Request OTP with only mobile (supports single-page Signup field order) -> verify -> register
+    const otpReq1 = await request(app).post("/api/v1/auth/register/request-otp").send({
+      mobile: "+91 98765-43210",
+      email: "applicant1@example.com",
+    });
+    assert.equal(otpReq1.status, 200);
+    assert.ok(otpReq1.body.data.devOtp);
+
+    // Wrong OTP must fail
+    const badOtpVerify = await request(app).post("/api/v1/auth/register/verify-otp").send({
+      mobile: "9876543210",
+      otp: "000000",
+    });
+    assert.equal(badOtpVerify.status, 400);
+
+    const otpVerify1 = await request(app).post("/api/v1/auth/register/verify-otp").send({
+      mobile: "9876543210",
+      otp: otpReq1.body.data.devOtp,
+    });
+    assert.equal(otpVerify1.status, 200);
+    const verificationToken1 = otpVerify1.body.data.verificationToken;
+    assert.ok(verificationToken1);
+
+    // Changing mobile after verification fails registration (token bound to original mobile)
+    const changedMobileReg = await request(app).post("/api/v1/auth/register").send({
+      fullName: "Adv. Test Applicant",
+      email: "applicant1@example.com",
+      mobile: "9876599999",
+      password: "Password@123",
+      requestedRole: "ADVOCATE",
+      verificationToken: verificationToken1,
+    });
+    assert.equal(changedMobileReg.status, 400);
+
+    const reg1 = await request(app).post("/api/v1/auth/register").send({
       fullName: "Adv. Test Applicant",
       email: "applicant1@example.com",
       mobile: "9876543210",
       password: "Password@123",
-      role: "SUPER_ADMIN",
+      requestedRole: "ADVOCATE",
+      verificationToken: verificationToken1,
     });
+    assert.equal(reg1.status, 201);
+    assert.equal(reg1.body.success, true);
+    assert.equal(reg1.body.data.pendingApproval, true);
+    assert.equal(reg1.body.data.accessToken, undefined);
+    assert.equal(reg1.body.data.user.requestedRole, "ADVOCATE");
+    assert.equal(reg1.body.data.user.accountStatus, "pending_verification");
+    assert.equal(reg1.body.data.user.applicationStatus, "PENDING");
+    assert.equal(reg1.body.data.user.isMobileVerified, true);
 
-    assert.equal(res.status, 201);
-    assert.equal(res.body.success, true);
-    assert.equal(res.body.data.user.role, "ADVOCATE");
-    assert.ok(res.body.data.user.permissions.includes("advocate:access"));
-    memberToken = res.body.data.accessToken;
+    // Single-use verification token cannot be replayed
+    const replayTokenRes = await request(app).post("/api/v1/auth/register").send({
+      fullName: "Replay Applicant",
+      email: "replay1@example.com",
+      mobile: "9876543210",
+      password: "Password@123",
+      requestedRole: "CLERK",
+      verificationToken: verificationToken1,
+    });
+    assert.equal(replayTokenRes.status, 409);
 
-    const res2 = await request(app).post("/api/v1/auth/register").send({
+    // Pending account login must be blocked with ACCOUNT_PENDING_APPROVAL
+    const pendingLogin = await request(app).post("/api/v1/auth/login").send({
+      email: "applicant1@example.com",
+      password: "Password@123",
+    });
+    assert.equal(pendingLogin.status, 403);
+    assert.equal(pendingLogin.body.error, "ACCOUNT_PENDING_APPROVAL");
+
+    // Register member2 (TYPIST) via OTP as well
+    const otpReq2 = await request(app).post("/api/v1/auth/register/request-otp").send({
       fullName: "Adv. Second Member",
       email: "member2@example.com",
       mobile: "9876500000",
       password: "Password@123",
+      requestedRole: "ADVOCATE",
     });
-    assert.equal(res2.status, 201);
-    assert.equal(res2.body.data.user.role, "ADVOCATE");
-    member2Token = res2.body.data.accessToken;
+    assert.equal(otpReq2.status, 200);
+    const otpVerify2 = await request(app).post("/api/v1/auth/register/verify-otp").send({
+      mobile: "9876500000",
+      email: "member2@example.com",
+      otp: otpReq2.body.data.devOtp,
+    });
+    assert.equal(otpVerify2.status, 200);
+    const reg2 = await request(app).post("/api/v1/auth/register").send({
+      fullName: "Adv. Second Member",
+      email: "member2@example.com",
+      mobile: "9876500000",
+      password: "Password@123",
+      requestedRole: "ADVOCATE",
+      verificationToken: otpVerify2.body.data.verificationToken,
+    });
+    assert.equal(reg2.status, 201);
+
+    // Admin logs in and approves both applicants
+    const superLogin = await request(app).post("/api/v1/auth/admin/login").send({
+      email: "superadmin@districtbarassociation.org",
+      password: "Admin@12345",
+    });
+    assert.equal(superLogin.status, 200);
+    adminToken = superLogin.body.data.accessToken;
+
+    const app1Res = await request(app)
+      .patch(`/api/v1/users/admin/applications/${reg1.body.data.user.id}/approve`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    assert.equal(app1Res.status, 200);
+    assert.equal(app1Res.body.data.user.accountStatus, "active");
+    assert.equal(app1Res.body.data.user.applicationStatus, "APPROVED");
+
+    const app2Res = await request(app)
+      .patch(`/api/v1/users/admin/applications/${reg2.body.data.user.id}/approve`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    assert.equal(app2Res.status, 200);
+
+    // Approved users can now log in and obtain tokens
+    const login1 = await request(app).post("/api/v1/auth/login").send({
+      email: "applicant1@example.com",
+      password: "Password@123",
+    });
+    assert.equal(login1.status, 200);
+    assert.equal(login1.body.data.user.role, "ADVOCATE");
+    assert.ok(login1.body.data.user.permissions.includes("advocate:access"));
+    memberToken = login1.body.data.accessToken;
+
+    const login2 = await request(app).post("/api/v1/auth/login").send({
+      email: "member2@example.com",
+      password: "Password@123",
+    });
+    assert.equal(login2.status, 200);
+    member2Token = login2.body.data.accessToken;
   });
 
   it("RBAC blocks unauthenticated and ADVOCATE calls to admin endpoints", async () => {
@@ -490,93 +637,356 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     assert.equal(adminProfiles.status, 200);
     assert.ok(Array.isArray(adminProfiles.body.data.profiles));
 
-    // Pending approval -> Approve / Reject lifecycle in users/admin/
+    // Registration Applications separation: Pending appears in /users/admin/applications, NOT in /users/admin (Users)
     const pendingUser = await User.create({
       fullName: "Pending Test Stamp Vendor",
       email: "pending.vendor@example.com",
       mobile: "9876543299",
       passwordHash: "hash",
+      requestedRole: "STAMP_VENDOR",
       role: "STAMP_VENDOR",
       accountStatus: "pending_verification",
+      applicationStatus: "PENDING",
     });
 
-    const pendingList = await request(app)
-      .get("/api/v1/users/admin/pending")
+    const pendingApps = await request(app)
+      .get("/api/v1/users/admin/applications?status=PENDING")
       .set("Authorization", `Bearer ${adminToken}`);
-    assert.equal(pendingList.status, 200);
-    assert.ok(pendingList.body.data.users.some((u) => u._id === pendingUser._id.toString()));
+    assert.equal(pendingApps.status, 200);
+    assert.ok(pendingApps.body.data.applications.some((u) => u._id === pendingUser._id.toString()));
+
+    const usersBeforeApprove = await request(app)
+      .get("/api/v1/users/admin?limit=50")
+      .set("Authorization", `Bearer ${adminToken}`);
+    assert.equal(usersBeforeApprove.status, 200);
+    assert.equal(usersBeforeApprove.body.data.users.some((u) => u._id === pendingUser._id.toString()), false);
+
+    const appDetailRes = await request(app)
+      .get(`/api/v1/users/admin/applications/${pendingUser._id}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    assert.equal(appDetailRes.status, 200);
+    assert.equal(appDetailRes.body.data.application.applicationStatus, "PENDING");
 
     const rejectRes = await request(app)
-      .patch(`/api/v1/users/admin/${pendingUser._id}/reject`)
+      .patch(`/api/v1/users/admin/applications/${pendingUser._id}/reject`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ reason: "Incomplete license details" });
     assert.equal(rejectRes.status, 200);
     assert.equal(rejectRes.body.data.user.accountStatus, "rejected");
+    assert.equal(rejectRes.body.data.user.applicationStatus, "REJECTED");
     assert.equal(rejectRes.body.data.user.approvalMetadata.rejectionReason, "Incomplete license details");
 
+    // Rejected application remains preserved in applications?status=REJECTED and stays excluded from Users list
+    const rejectedApps = await request(app)
+      .get("/api/v1/users/admin/applications?status=REJECTED")
+      .set("Authorization", `Bearer ${adminToken}`);
+    assert.equal(rejectedApps.status, 200);
+    assert.ok(rejectedApps.body.data.applications.some((u) => u._id === pendingUser._id.toString()));
+
+    const usersWhenRejected = await request(app)
+      .get("/api/v1/users/admin?limit=50")
+      .set("Authorization", `Bearer ${adminToken}`);
+    assert.equal(usersWhenRejected.body.data.users.some((u) => u._id === pendingUser._id.toString()), false);
+
     const approveRes = await request(app)
-      .patch(`/api/v1/users/admin/${pendingUser._id}/approve`)
+      .patch(`/api/v1/users/admin/applications/${pendingUser._id}/approve`)
       .set("Authorization", `Bearer ${adminToken}`);
     assert.equal(approveRes.status, 200);
     assert.equal(approveRes.body.data.user.accountStatus, "active");
+    assert.equal(approveRes.body.data.user.applicationStatus, "APPROVED");
     assert.equal(approveRes.body.data.user.approvalMetadata.rejectionReason, "");
+
+    // Approved user now appears in Users list without creating a duplicate User record
+    const usersAfterApprove = await request(app)
+      .get("/api/v1/users/admin?limit=50")
+      .set("Authorization", `Bearer ${adminToken}`);
+    const matchingApproved = usersAfterApprove.body.data.users.filter((u) => u._id === pendingUser._id.toString());
+    assert.equal(matchingApproved.length, 1);
   });
 
-  it("Centralized Auth Module supports OTP verification and session management", async () => {
+  it("OTP security controls, role assignment on approval, and OTP-based password reset lifecycle", async () => {
     defaultRateLimitStore.clear();
 
-    const otpReq = await request(app)
-      .post("/api/v1/auth/otp/request")
-      .send({ email: "clerk@districtbarassociation.org", purpose: "email_verification" });
-    assert.equal(otpReq.status, 200);
-    assert.ok(otpReq.body.data.devOtp);
+    // 1. Old legacy auth routes must not exist (404)
+    const oldOtpRes = await request(app).post("/api/v1/auth/otp/request").send({ email: "clerk@districtbarassociation.org" });
+    const oldForgotRes = await request(app).post("/api/v1/auth/forgot-password").send({ email: "clerk@districtbarassociation.org" });
+    const oldResetRes = await request(app).post("/api/v1/auth/reset-password").send({ token: "x", newPassword: "Password@123" });
+    assert.equal(oldOtpRes.status, 404);
+    assert.equal(oldForgotRes.status, 404);
+    assert.equal(oldResetRes.status, 404);
 
-    const otpVerify = await request(app)
-      .post("/api/v1/auth/otp/verify")
-      .send({
-        email: "clerk@districtbarassociation.org",
-        otp: otpReq.body.data.devOtp,
-        purpose: "email_verification",
+    // 2. Cooldown check + Production devOtp suppression check
+    process.env.OTP_RESEND_COOLDOWN_MS = "30000";
+    const prodPrev = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    const prodOtpRes = await request(app).post("/api/v1/auth/register/request-otp").send({
+      fullName: "Typist Applicant",
+      email: "typist.app@example.com",
+      mobile: "9876543901",
+      password: "Password@123",
+      requestedRole: "TYPIST",
+    });
+    assert.equal(prodOtpRes.status, 200);
+    assert.equal(prodOtpRes.body.data.devOtp, undefined);
+    process.env.NODE_ENV = prodPrev;
+
+    const cooldownHit = await request(app).post("/api/v1/auth/register/request-otp").send({
+      fullName: "Typist Applicant",
+      email: "typist.app@example.com",
+      mobile: "9876543901",
+      password: "Password@123",
+      requestedRole: "TYPIST",
+    });
+    assert.equal(cooldownHit.status, 429);
+    process.env.OTP_RESEND_COOLDOWN_MS = "0";
+
+    // 3. Max OTP attempts (5) invalidates token and blocks 6th try
+    const otpReqTypist = await request(app).post("/api/v1/auth/register/request-otp").send({
+      fullName: "Typist Applicant",
+      email: "typist.app@example.com",
+      mobile: "9876543902",
+      password: "Password@123",
+      requestedRole: "TYPIST",
+    });
+    assert.equal(otpReqTypist.status, 200);
+
+    for (let i = 0; i < 5; i++) {
+      const wrongTry = await request(app).post("/api/v1/auth/register/verify-otp").send({
+        mobile: "9876543902",
+        email: "typist.app@example.com",
+        otp: "111111",
       });
-    assert.equal(otpVerify.status, 200);
-    assert.equal(otpVerify.body.data.verified, true);
-    assert.equal(otpVerify.body.data.isEmailVerified, true);
+      assert.equal(wrongTry.status, 400);
+    }
 
-    const freshLogin = await request(app)
-      .post("/api/v1/auth/login")
-      .send({ email: "applicant1@example.com", password: "Password@123" });
-    assert.equal(freshLogin.status, 200);
-    const freshToken = freshLogin.body.data.accessToken;
+    // Even the real OTP fails now because attempts were exhausted and OTP was marked used
+    const exhaustedVerify = await request(app).post("/api/v1/auth/register/verify-otp").send({
+      mobile: "9876543902",
+      email: "typist.app@example.com",
+      otp: otpReqTypist.body.data.devOtp,
+    });
+    assert.equal(exhaustedVerify.status, 400);
+
+    // 4. Re-request OTP, verify, register as TYPIST -> Admin approves with CLERK override -> verify audit & login
+    const otpReqTypist2 = await request(app).post("/api/v1/auth/register/request-otp").send({
+      fullName: "Typist Reassigned Clerk",
+      email: "typist.app@example.com",
+      mobile: "9876543902",
+      password: "Password@123",
+      requestedRole: "TYPIST",
+    });
+    const verifyTypist2 = await request(app).post("/api/v1/auth/register/verify-otp").send({
+      mobile: "9876543902",
+      email: "typist.app@example.com",
+      otp: otpReqTypist2.body.data.devOtp,
+    });
+    assert.equal(verifyTypist2.status, 200);
+
+    const regTypist = await request(app).post("/api/v1/auth/register").send({
+      fullName: "Typist Reassigned Clerk",
+      email: "typist.app@example.com",
+      mobile: "9876543902",
+      password: "Password@123",
+      requestedRole: "TYPIST",
+      verificationToken: verifyTypist2.body.data.verificationToken,
+    });
+    assert.equal(regTypist.status, 201);
+    const typistUserId = regTypist.body.data.user.id;
+
+    // Regular ADMIN cannot assign SUPER_ADMIN on approval
+    const subAdminLogin = await request(app).post("/api/v1/auth/admin/login").send({
+      email: "admin@districtbarassociation.org",
+      password: "Admin@12345",
+    });
+    const subAdminToken = subAdminLogin.body.data.accessToken;
+
+    const illegalApprove = await request(app)
+      .patch(`/api/v1/users/admin/applications/${typistUserId}/approve`)
+      .set("Authorization", `Bearer ${subAdminToken}`)
+      .send({ approvedRole: "SUPER_ADMIN" });
+    assert.equal(illegalApprove.status, 403);
+
+    // ADMIN approves & reassigns permitted role from TYPIST -> CLERK
+    const reassignApprove = await request(app)
+      .patch(`/api/v1/users/admin/applications/${typistUserId}/approve`)
+      .set("Authorization", `Bearer ${subAdminToken}`)
+      .send({ approvedRole: "CLERK" });
+    assert.equal(reassignApprove.status, 200);
+    assert.equal(reassignApprove.body.data.user.requestedRole, "TYPIST");
+    assert.equal(reassignApprove.body.data.user.role, "CLERK");
+    assert.equal(reassignApprove.body.data.user.accountStatus, "active");
+    assert.equal(reassignApprove.body.data.user.applicationStatus, "APPROVED");
+
+    // 5. Rejected registration login reports ACCOUNT_REJECTED with rejectionReason
+    const otpRejectReq = await request(app).post("/api/v1/auth/register/request-otp").send({
+      email: "rejected.app@example.com",
+      mobile: "9876543903",
+    });
+    const otpRejectVer = await request(app).post("/api/v1/auth/register/verify-otp").send({
+      mobile: "9876543903",
+      otp: otpRejectReq.body.data.devOtp,
+    });
+    const regReject = await request(app).post("/api/v1/auth/register").send({
+      fullName: "Rejected Applicant",
+      email: "rejected.app@example.com",
+      mobile: "9876543903",
+      password: "Password@123",
+      requestedRole: "STAMP_VENDOR",
+      verificationToken: otpRejectVer.body.data.verificationToken,
+    });
+    assert.equal(regReject.status, 201);
+
+    await request(app)
+      .patch(`/api/v1/users/admin/applications/${regReject.body.data.user.id}/reject`)
+      .set("Authorization", `Bearer ${subAdminToken}`)
+      .send({ reason: "License document illegible" });
+
+    const rejectedLogin = await request(app).post("/api/v1/auth/login").send({
+      email: "rejected.app@example.com",
+      password: "Password@123",
+    });
+    assert.equal(rejectedLogin.status, 403);
+    assert.equal(rejectedLogin.body.error, "ACCOUNT_REJECTED");
+    assert.equal(rejectedLogin.body.data.rejectionReason, "License document illegible");
+
+    // 6. Password reset via Mobile OTP flow (non-enumerating on mismatch) + session invalidation
+    const priorLogin = await request(app).post("/api/v1/auth/login").send({
+      email: "typist.app@example.com",
+      password: "Password@123",
+    });
+    assert.equal(priorLogin.status, 200);
+    const priorCookies = priorLogin.headers["set-cookie"];
+    const priorToken = priorLogin.body.data.accessToken;
+
+    // Mismatched email + mobile does NOT expose account existence (uniform 200 with no devOtp)
+    const mismatchReset = await request(app).post("/api/v1/auth/password-reset/request-otp").send({
+      email: "typist.app@example.com",
+      mobile: "9999999999",
+    });
+    assert.equal(mismatchReset.status, 200);
+    assert.equal(mismatchReset.body.data.devOtp, undefined);
+
+    const resetOtpReq = await request(app).post("/api/v1/auth/password-reset/request-otp").send({
+      email: "typist.app@example.com",
+      mobile: "+91 98765-43902",
+    });
+    assert.equal(resetOtpReq.status, 200);
+    assert.ok(resetOtpReq.body.data.devOtp);
+
+    const resetOtpVerify = await request(app).post("/api/v1/auth/password-reset/verify-otp").send({
+      email: "typist.app@example.com",
+      mobile: "9876543902",
+      otp: resetOtpReq.body.data.devOtp,
+    });
+    assert.equal(resetOtpVerify.status, 200);
+    const resetAuthToken = resetOtpVerify.body.data.resetAuthorizationToken;
+    assert.ok(resetAuthToken);
+
+    const resetConfirm = await request(app).post("/api/v1/auth/password-reset/confirm").send({
+      email: "typist.app@example.com",
+      mobile: "9876543902",
+      resetAuthorizationToken: resetAuthToken,
+      newPassword: "NewPassword@456",
+    });
+    assert.equal(resetConfirm.status, 200);
+
+    // Single-use resetAuthorizationToken cannot be reused
+    const replayReset = await request(app).post("/api/v1/auth/password-reset/confirm").send({
+      email: "typist.app@example.com",
+      mobile: "9876543902",
+      resetAuthorizationToken: resetAuthToken,
+      newPassword: "AnotherPassword@789",
+    });
+    assert.equal(replayReset.status, 400);
+
+    // Old password fails, previous refresh session was revoked, new password works
+    const oldPassLogin = await request(app).post("/api/v1/auth/login").send({
+      email: "typist.app@example.com",
+      password: "Password@123",
+    });
+    assert.equal(oldPassLogin.status, 401);
+
+    const revokedRefresh = await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Cookie", priorCookies || []);
+    assert.equal(revokedRefresh.status, 401);
+
+    const newPassLogin = await request(app).post("/api/v1/auth/login").send({
+      email: "typist.app@example.com",
+      password: "NewPassword@456",
+    });
+    assert.equal(newPassLogin.status, 200);
+    assert.ok(priorToken);
+
+    // Expired OTP record cannot verify
+    await OtpToken.create({
+      purpose: "PASSWORD_RESET",
+      mobile: "9876543902",
+      email: "typist.app@example.com",
+      otpHash: "expired",
+      expiresAt: new Date(Date.now() - 10_000),
+      resendAfter: new Date(Date.now() - 10_000),
+    });
 
     const sessionsRes = await request(app)
       .get("/api/v1/auth/sessions")
-      .set("Authorization", `Bearer ${freshToken}`);
+      .set("Authorization", `Bearer ${newPassLogin.body.data.accessToken}`);
     assert.equal(sessionsRes.status, 200);
     assert.ok(sessionsRes.body.data.sessions.length >= 1);
 
     const sessionId = sessionsRes.body.data.sessions[0]._id;
     const revokeRes = await request(app)
       .delete(`/api/v1/auth/sessions/${sessionId}`)
-      .set("Authorization", `Bearer ${freshToken}`);
+      .set("Authorization", `Bearer ${newPassLogin.body.data.accessToken}`);
     assert.equal(revokeRes.status, 200);
   });
 
-  it("Full User account lifecycle: registration -> dashboard/profile -> deactivation blocks login -> reactivation restores login", async () => {
+  it("Full User account lifecycle: OTP registration -> admin approval -> dashboard/profile -> deactivation blocks login -> reactivation restores login", async () => {
     defaultRateLimitStore.clear();
 
-    // 1. Register as STAMP_VENDOR (non-advocate role allowed via centralized Auth)
+    // 1. Request OTP -> Verify OTP -> Register as STAMP_VENDOR (pending_verification)
+    const vendorOtpReq = await request(app).post("/api/v1/auth/register/request-otp").send({
+      fullName: "Rajesh Stamp Vendor",
+      email: "vendor.lifecycle@example.com",
+      mobile: "9876543111",
+      password: "Password@123",
+      requestedRole: "STAMP_VENDOR",
+    });
+    assert.equal(vendorOtpReq.status, 200);
+
+    const vendorOtpVerify = await request(app).post("/api/v1/auth/register/verify-otp").send({
+      mobile: "9876543111",
+      email: "vendor.lifecycle@example.com",
+      otp: vendorOtpReq.body.data.devOtp,
+    });
+    assert.equal(vendorOtpVerify.status, 200);
+
     const regRes = await request(app).post("/api/v1/auth/register").send({
       fullName: "Rajesh Stamp Vendor",
       email: "vendor.lifecycle@example.com",
       mobile: "9876543111",
       password: "Password@123",
-      role: "STAMP_VENDOR",
+      requestedRole: "STAMP_VENDOR",
+      verificationToken: vendorOtpVerify.body.data.verificationToken,
     });
     assert.equal(regRes.status, 201);
     assert.equal(regRes.body.data.user.role, "STAMP_VENDOR");
-    const vendorToken = regRes.body.data.accessToken;
+    assert.equal(regRes.body.data.user.accountStatus, "pending_verification");
     const vendorId = regRes.body.data.user.id;
-    const cookies = regRes.headers["set-cookie"];
+
+    // Approve account via Admin Applications, then login
+    const vendorApprove = await request(app)
+      .patch(`/api/v1/users/admin/applications/${vendorId}/approve`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    assert.equal(vendorApprove.status, 200);
+
+    const vendorLogin = await request(app).post("/api/v1/auth/login").send({
+      email: "vendor.lifecycle@example.com",
+      password: "Password@123",
+    });
+    assert.equal(vendorLogin.status, 200);
+    const vendorToken = vendorLogin.body.data.accessToken;
+    const cookies = vendorLogin.headers["set-cookie"];
 
     // 2. Dashboard returns profile completeness & verification status inside data.profile
     const dashRes = await request(app)
@@ -607,8 +1017,9 @@ describe("Bar Association Management System API & RBAC Suite", () => {
 
     // 4. Reactivating restores login eligibility
     const reactRes = await request(app)
-      .patch(`/api/v1/users/admin/${vendorId}/approve`)
-      .set("Authorization", `Bearer ${adminToken}`);
+      .patch(`/api/v1/users/admin/${vendorId}/status`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ accountStatus: "active" });
     assert.equal(reactRes.status, 200);
     assert.equal(reactRes.body.data.user.accountStatus, "active");
 
