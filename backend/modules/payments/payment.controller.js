@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import Payment from "./payment.model.js";
 import { MembershipCategory } from "../memberships/membership.model.js";
-import { AuditLog } from "../admin/admin.model.js";
+import { AuditLog } from "../users/admin/admin.model.js";
 import { hasPermission } from "../auth/auth.middleware.js";
 import {
   computeGatewaySignature,

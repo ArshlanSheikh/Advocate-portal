@@ -8,7 +8,7 @@ import { MembershipCategory, Membership } from "./modules/memberships/membership
 import CommitteeMember from "./modules/committee/committee.model.js";
 import GalleryItem from "./modules/gallery/gallery.model.js";
 import Event from "./modules/events/event.model.js";
-import { SiteSetting } from "./modules/admin/admin.model.js";
+import { SiteSetting } from "./modules/users/admin/admin.model.js";
 
 export const seedDatabase = async () => {
   const existingSettings = await SiteSetting.findOne({ key: "default" });

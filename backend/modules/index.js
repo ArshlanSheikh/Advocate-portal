@@ -12,8 +12,6 @@ import galleryRoutes from "./gallery/gallery.routes.js";
 import eventRoutes from "./events/event.routes.js";
 import notificationRoutes from "./notifications/notification.routes.js";
 import contactRoutes from "./contacts/contact.routes.js";
-import adminRoutes from "./admin/admin.routes.js";
-import publicRoutes from "./public/public.routes.js";
 
 const router = express.Router();
 
@@ -26,7 +24,6 @@ router.get("/health", (_req, res) => {
   });
 });
 
-router.use("/public", publicRoutes);
 router.use("/auth", authRoutes);
 router.use("/users/public", userPublicRoutes);
 router.use("/users/admin", userAdminRoutes);
@@ -39,6 +36,5 @@ router.use("/gallery", galleryRoutes);
 router.use("/events", eventRoutes);
 router.use("/notifications", notificationRoutes);
 router.use("/contacts", contactRoutes);
-router.use("/admin", adminRoutes);
 
 export default router;

@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { MembershipCategory, MembershipApplication, Membership } from "./membership.model.js";
 import Notification from "../notifications/notification.model.js";
-import { AuditLog } from "../admin/admin.model.js";
+import { AuditLog } from "../users/admin/admin.model.js";
 import { approveMembershipApplication } from "./membership.service.js";
 
 const getPublicCategories = async (_req, res, next) => {

@@ -1,5 +1,9 @@
 import express from "express";
 import {
+  getAdminOverview,
+  getSiteSettings,
+  updateSiteSettings,
+  getAuditLogs,
   getAllUsers,
   getRegistrationApplications,
   getRegistrationApplicationById,
@@ -15,14 +19,15 @@ import { authenticate, requirePermission } from "../../auth/auth.middleware.js";
 
 const router = express.Router();
 
+// Platform-wide admin governance endpoints (mounted before `/:id`)
+router.get("/overview", authenticate, requirePermission("admin:overview"), getAdminOverview);
+router.get("/settings", authenticate, requirePermission("settings:manage"), getSiteSettings);
+router.put("/settings", authenticate, requirePermission("settings:manage"), updateSiteSettings);
+router.get("/audit-logs", authenticate, requirePermission("audit:read"), getAuditLogs);
+
 // Profile & directory moderation endpoints (mounted before `/:id`)
 router.get("/profiles", authenticate, requirePermission("profile:read_all"), adminGetAllProfiles);
-router.patch(
-  "/profiles/:id/directory-status",
-  authenticate,
-  requirePermission("profile:manage_all"),
-  adminUpdateDirectoryStatus
-);
+router.patch("/profiles/:id/directory-status", authenticate, requirePermission("profile:manage_all"), adminUpdateDirectoryStatus);
 
 // User registration application workflow (Admin -> Applications -> User Registration Applications)
 router.get("/applications", authenticate, requirePermission("user:read_all"), getRegistrationApplications);

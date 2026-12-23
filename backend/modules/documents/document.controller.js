@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import Document from "./document.model.js";
 import Notification from "../notifications/notification.model.js";
-import { AuditLog } from "../admin/admin.model.js";
+import { AuditLog } from "../users/admin/admin.model.js";
 import { getUploadRoot } from "../../config/storage.js";
 import { hasPermission } from "../auth/auth.middleware.js";
 

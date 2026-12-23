@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { MembershipCategory, MembershipApplication, Membership } from "./membership.model.js";
 import UserProfile from "../users/userProfile.model.js";
 import Notification from "../notifications/notification.model.js";
-import { AuditLog } from "../admin/admin.model.js";
+import { AuditLog } from "../users/admin/admin.model.js";
 
 const addMonths = (date, months) => {
   if (!months) return null;

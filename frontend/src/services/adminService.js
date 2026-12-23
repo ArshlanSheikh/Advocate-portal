@@ -1,7 +1,7 @@
 import { apiRequest } from "./api.js";
 
 export const adminService = {
-  getOverview: (signal) => apiRequest("/admin/overview", { signal }),
+  getOverview: (signal) => apiRequest("/users/admin/overview", { signal }),
   getUsers: (params, signal) => apiRequest("/users/admin", { params, signal }),
   getRegistrationApplications: (params, signal) =>
     apiRequest("/users/admin/applications", { params, signal }),
@@ -56,7 +56,7 @@ export const adminService = {
   getEnquiries: (params, signal) => apiRequest("/contacts/admin/all", { params, signal }),
   updateEnquiry: (id, body) => apiRequest(`/contacts/${id}`, { method: "PATCH", body }),
 
-  getSettings: (signal) => apiRequest("/admin/settings", { signal }),
-  updateSettings: (body) => apiRequest("/admin/settings", { method: "PUT", body }),
-  getAuditLogs: (params, signal) => apiRequest("/admin/audit-logs", { params, signal }),
+  getSettings: (signal) => apiRequest("/users/admin/settings", { signal }),
+  updateSettings: (body) => apiRequest("/users/admin/settings", { method: "PUT", body }),
+  getAuditLogs: (params, signal) => apiRequest("/users/admin/audit-logs", { params, signal }),
 };

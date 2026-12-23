@@ -1,8 +1,8 @@
 import { apiRequest } from "./api.js";
 
 export const publicService = {
-  getHomepage: (signal) => apiRequest("/public/homepage", { signal }),
-  getAbout: (signal) => apiRequest("/public/about", { signal }),
+  getHomepage: (signal) => apiRequest("/users/public/homepage", { signal }),
+  getAbout: (signal) => apiRequest("/users/public/about", { signal }),
   getDirectory: (params, signal) => apiRequest("/users/public/directory", { params, signal }),
   getUserById: (id, signal) => apiRequest(`/users/public/directory/${id}`, { signal }),
   getCommittee: (tenure = "current", signal) =>

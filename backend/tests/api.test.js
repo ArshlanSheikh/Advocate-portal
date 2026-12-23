@@ -55,12 +55,18 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     assert.equal(res.body.error, null);
   });
 
-  it("GET /api/v1/public/homepage returns seeded public content without auth", async () => {
-    const res = await request(app).get("/api/v1/public/homepage");
+  it("GET /api/v1/users/public/homepage returns seeded public content without auth", async () => {
+    const res = await request(app).get("/api/v1/users/public/homepage");
     assert.equal(res.status, 200);
     assert.equal(res.body.success, true);
     assert.ok(res.body.data.committee.president);
     assert.equal(res.body.data.gallery.length, 7);
+
+    // Old standalone /public and /admin mounts are removed cleanly
+    const oldPub = await request(app).get("/api/v1/public/homepage");
+    const oldAdmin = await request(app).get("/api/v1/admin/overview");
+    assert.equal(oldPub.status, 404);
+    assert.equal(oldAdmin.status, 404);
   });
 
   it("Registration requires OTP verification, allows only public roles, enforces email/mobile uniqueness, and sets pending_verification without issuing tokens", async () => {
@@ -235,11 +241,11 @@ describe("Bar Association Management System API & RBAC Suite", () => {
   });
 
   it("RBAC blocks unauthenticated and ADVOCATE calls to admin endpoints", async () => {
-    const unauth = await request(app).get("/api/v1/admin/overview");
+    const unauth = await request(app).get("/api/v1/users/admin/overview");
     assert.equal(unauth.status, 401);
 
     const memberTry = await request(app)
-      .get("/api/v1/admin/overview")
+      .get("/api/v1/users/admin/overview")
       .set("Authorization", `Bearer ${memberToken}`);
     assert.equal(memberTry.status, 403);
 
@@ -446,7 +452,7 @@ describe("Bar Association Management System API & RBAC Suite", () => {
       GLOBAL_RATE_LIMIT.maxRequests = 4;
 
       // Authenticated user hits different endpoints sharing the same global user_<id> bucket
-      const r1 = await request(app).get("/api/v1/public/homepage").set("Authorization", `Bearer ${memberToken}`);
+      const r1 = await request(app).get("/api/v1/users/public/homepage").set("Authorization", `Bearer ${memberToken}`);
       const r2 = await request(app).get("/api/v1/users/me/profile").set("Authorization", `Bearer ${memberToken}`);
       const r3 = await request(app).get("/api/v1/notifications/me").set("Authorization", `Bearer ${memberToken}`);
       const r4 = await request(app).get("/api/v1/events").set("Authorization", `Bearer ${memberToken}`);
@@ -456,17 +462,17 @@ describe("Bar Association Management System API & RBAC Suite", () => {
       assert.equal(r4.status, 200);
 
       // 5th request to ANY API route is rejected with 429
-      const blocked = await request(app).get("/api/v1/public/homepage").set("Authorization", `Bearer ${memberToken}`);
+      const blocked = await request(app).get("/api/v1/users/public/homepage").set("Authorization", `Bearer ${memberToken}`);
       assert.equal(blocked.status, 429);
       assert.equal(blocked.body.error, "RATE_LIMITED");
 
       // Another authenticated user (different user ID) still succeeds independently
-      const otherUser = await request(app).get("/api/v1/public/homepage").set("Authorization", `Bearer ${member2Token}`);
+      const otherUser = await request(app).get("/api/v1/users/public/homepage").set("Authorization", `Bearer ${member2Token}`);
       assert.equal(otherUser.status, 200);
 
       // Health endpoint stays excluded even if global limit is exhausted for guest IP
       for (let i = 0; i < 4; i++) {
-        const g = await request(app).get("/api/v1/public/homepage");
+        const g = await request(app).get("/api/v1/users/public/homepage");
         assert.equal(g.status, 200);
       }
       const guestBlocked = await request(app).get("/api/v1/events");
@@ -540,7 +546,7 @@ describe("Bar Association Management System API & RBAC Suite", () => {
 
       // Independent keys: global counter still allows other routes for the same ADVOCATE
       const otherRoute = await request(app)
-        .get("/api/v1/public/homepage")
+        .get("/api/v1/users/public/homepage")
         .set("Authorization", `Bearer ${memberToken}`);
       assert.equal(otherRoute.status, 200);
 
@@ -564,8 +570,8 @@ describe("Bar Association Management System API & RBAC Suite", () => {
       // OFF + OFF disables rate limiting completely
       RATE_LIMIT_SETTINGS.global.enabled = false;
       GLOBAL_RATE_LIMIT.maxRequests = 1;
-      const noLimit1 = await request(app).get("/api/v1/public/homepage");
-      const noLimit2 = await request(app).get("/api/v1/public/homepage");
+      const noLimit1 = await request(app).get("/api/v1/users/public/homepage");
+      const noLimit2 = await request(app).get("/api/v1/users/public/homepage");
       assert.equal(noLimit1.status, 200);
       assert.equal(noLimit2.status, 200);
     } finally {
@@ -1033,7 +1039,7 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     defaultRateLimitStore.clear();
 
     const [aboutRes, commRes, galRes, evtRes, catRes] = await Promise.all([
-      request(app).get("/api/v1/public/about"),
+      request(app).get("/api/v1/users/public/about"),
       request(app).get("/api/v1/committee?tenure=current"),
       request(app).get("/api/v1/gallery"),
       request(app).get("/api/v1/events"),
@@ -1103,9 +1109,9 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     const [notifRes, readAllRes, overviewRes, settingsRes, auditRes] = await Promise.all([
       request(app).get("/api/v1/notifications/me").set("Authorization", `Bearer ${memberToken}`),
       request(app).patch("/api/v1/notifications/read-all").set("Authorization", `Bearer ${memberToken}`),
-      request(app).get("/api/v1/admin/overview").set("Authorization", `Bearer ${adminToken}`),
-      request(app).get("/api/v1/admin/settings").set("Authorization", `Bearer ${adminToken}`),
-      request(app).get("/api/v1/admin/audit-logs").set("Authorization", `Bearer ${adminToken}`),
+      request(app).get("/api/v1/users/admin/overview").set("Authorization", `Bearer ${adminToken}`),
+      request(app).get("/api/v1/users/admin/settings").set("Authorization", `Bearer ${adminToken}`),
+      request(app).get("/api/v1/users/admin/audit-logs").set("Authorization", `Bearer ${adminToken}`),
     ]);
     assert.equal(notifRes.status, 200);
     assert.equal(readAllRes.status, 200);
