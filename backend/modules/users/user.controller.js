@@ -243,4 +243,103 @@ const updateUserRole = async (req, res, next) => {
   }
 };
 
-export { getAllUsers, getUserById, updateUserStatus, updateUserRole };
+// export { getAllUsers, getUserById, updateUserStatus, updateUserRole };
+
+
+
+const updateUserDetails = async (req, res, next) => {
+  try {
+    const { fullName, email, mobile } = req.body || {};
+
+    if (
+      typeof fullName !== "string" ||
+      typeof email !== "string" ||
+      typeof mobile !== "string" ||
+      !fullName.trim() ||
+      !email.trim() ||
+      !mobile.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Full name, email and mobile are required.",
+        data: null,
+        error: "VALIDATION_ERROR",
+      });
+    }
+
+    const target = await User.findById(req.params.id);
+
+    if (!target) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+        data: null,
+        error: "NOT_FOUND",
+      });
+    }
+
+    if (target.role === "super_admin" && req.user.role !== "super_admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Cannot modify a Super Admin account.",
+        data: null,
+        error: "FORBIDDEN",
+      });
+    }
+
+    const previousDetails = {
+      fullName: target.fullName,
+      email: target.email,
+      mobile: target.mobile,
+    };
+
+    target.fullName = fullName.trim();
+    target.email = email.trim().toLowerCase();
+    target.mobile = mobile.trim();
+
+    await target.save();
+
+    await AuditLog.create({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: "USER_DETAILS_UPDATED",
+      targetCollection: "users",
+      targetId: target._id.toString(),
+      changesSummary: {
+        previousDetails,
+        nextDetails: {
+          fullName: target.fullName,
+          email: target.email,
+          mobile: target.mobile,
+        },
+      },
+      ipAddress: req.ip || "",
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "User details updated successfully.",
+      data: { user: target },
+      error: null,
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Email address is already registered.",
+        data: null,
+        error: "DUPLICATE_EMAIL",
+      });
+    }
+
+    next(err);
+  }
+};
+
+export {
+  getAllUsers,
+  getUserById,
+  updateUserStatus,
+  updateUserRole,
+  updateUserDetails,
+};

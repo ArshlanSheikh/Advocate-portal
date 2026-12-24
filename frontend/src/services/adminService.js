@@ -6,6 +6,16 @@ export const adminService = {
   getUserById: (id, signal) => apiRequest(`/users/${id}`, { signal }),
   updateUserStatus: (id, body) => apiRequest(`/users/${id}/status`, { method: "PATCH", body }),
   updateUserRole: (id, body) => apiRequest(`/users/${id}/role`, { method: "PATCH", body }),
+updateUserDetails: (id, body) =>
+  apiRequest(`/users/${id}`, {
+    method: "PUT",
+    body,
+  }),
+
+
+
+
+
 
   getApplications: (params, signal) => apiRequest("/memberships/admin/applications", { params, signal }),
   reviewApplication: (id, body) =>
