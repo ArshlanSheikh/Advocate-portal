@@ -12,6 +12,7 @@ export const adminService = {
   rejectRegistrationApplication: (id, body) =>
     apiRequest(`/users/admin/applications/${id}/reject`, { method: "PATCH", body }),
   getUserById: (id, signal) => apiRequest(`/users/admin/${id}`, { signal }),
+  updateUserDetails: (id, body) => apiRequest(`/users/admin/${id}`, { method: "PUT", body }),
   updateUserStatus: (id, body) => apiRequest(`/users/admin/${id}/status`, { method: "PATCH", body }),
   updateUserRole: (id, body) => apiRequest(`/users/admin/${id}/role`, { method: "PATCH", body }),
 

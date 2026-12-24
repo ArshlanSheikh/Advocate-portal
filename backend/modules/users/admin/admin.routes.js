@@ -12,6 +12,7 @@ import {
   rejectRegistration,
   updateUserStatus,
   updateUserRole,
+  updateUserDetails,
   adminGetAllProfiles,
   adminUpdateDirectoryStatus,
 } from "./admin.controller.js";
@@ -38,6 +39,7 @@ router.patch("/applications/:id/reject", authenticate, requirePermission("user:m
 // Approved user governance (Admin -> Users)
 router.get("/", authenticate, requirePermission("user:read_all"), getAllUsers);
 router.get("/:id", authenticate, requirePermission("user:read_all"), getUserById);
+router.put("/:id", authenticate, requirePermission("profile:manage_all"), updateUserDetails);
 router.patch("/:id/status", authenticate, requirePermission("user:manage_status"), updateUserStatus);
 router.patch("/:id/role", authenticate, requirePermission("user:manage_roles"), updateUserRole);
 

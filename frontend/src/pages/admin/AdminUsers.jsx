@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Modal from "../../components/common/Modal/Modal.jsx";
 import {
   ROLES,
   ADMIN_ROLES,
@@ -19,7 +20,24 @@ const AdminUsers = () => {
   const isSuperAdmin = currentUser?.role === ROLES.SUPER_ADMIN;
   const canManageStatus = hasPermission(currentUser, "user:manage_status");
   const canManageRoles = hasPermission(currentUser, "user:manage_roles");
+  const canEditProfiles = hasPermission(currentUser, "profile:manage_all");
   const assignableRoles = isSuperAdmin ? Object.values(ROLES) : USER_PORTAL_ROLES;
+
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [viewLoading, setViewLoading] = useState(false);
+  const [viewError, setViewError] = useState("");
+
+  const [editingUser, setEditingUser] = useState(null);
+  const [editForm, setEditForm] = useState({
+    fullName: "",
+    email: "",
+    mobile: "",
+  });
+  const [editLoading, setEditLoading] = useState(false);
+  const [editError, setEditError] = useState("");
+
+  const [deletingUser, setDeletingUser] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -52,6 +70,38 @@ const AdminUsers = () => {
     }
   };
 
+  const confirmDeactivateUser = async () => {
+    if (!deletingUser) return;
+    try {
+      setDeleteLoading(true);
+      await adminService.updateUserStatus(deletingUser._id, {
+        accountStatus: "deactivated",
+      });
+
+      setData((prev) => ({
+        ...prev,
+        users: prev.users.map((user) =>
+          user._id === deletingUser._id
+            ? { ...user, accountStatus: "deactivated" }
+            : user
+        ),
+      }));
+
+      setBanner({
+        type: "ok",
+        text: `${deletingUser.fullName}'s account has been deactivated.`,
+      });
+      setDeletingUser(null);
+    } catch (err) {
+      setBanner({
+        type: "err",
+        text: err.message || "Unable to deactivate account.",
+      });
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
   const handleRoleChange = async (userId, role) => {
     try {
       await adminService.updateUserRole(userId, { role });
@@ -59,6 +109,52 @@ const AdminUsers = () => {
       refetch();
     } catch (err) {
       setBanner({ type: "err", text: err.message || "Role change failed." });
+    }
+  };
+
+  const handleViewUser = async (userId) => {
+    try {
+      setViewLoading(true);
+      setViewError("");
+      setSelectedUser(null);
+      const result = await adminService.getUserById(userId);
+      setSelectedUser(result);
+    } catch (err) {
+      setViewError(err.message || "Unable to load user details.");
+    } finally {
+      setViewLoading(false);
+    }
+  };
+
+  const handleEditUser = (user) => {
+    setEditingUser(user);
+    setEditForm({
+      fullName: user.fullName || "",
+      email: user.email || "",
+      mobile: user.mobile || "",
+    });
+    setEditError("");
+  };
+
+  const handleSaveUser = async (e) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    try {
+      setEditLoading(true);
+      setEditError("");
+      const result = await adminService.updateUserDetails(editingUser._id, editForm);
+      setData((prev) => ({
+        ...prev,
+        users: prev.users.map((user) =>
+          user._id === editingUser._id ? { ...user, ...result.user } : user
+        ),
+      }));
+      setEditingUser(null);
+      setBanner({ type: "ok", text: "User details updated successfully." });
+    } catch (err) {
+      setEditError(err.message || "Unable to update user details.");
+    } finally {
+      setEditLoading(false);
     }
   };
 
@@ -70,7 +166,7 @@ const AdminUsers = () => {
         <div>
           <h1>Approved Users &amp; Roles</h1>
           <p>
-            Manage approved accounts, update assigned roles, and suspend or reactivate portal access.
+            Manage approved accounts, inspect user profiles, update account details or roles, and suspend or deactivate access.
           </p>
         </div>
       </div>
@@ -142,16 +238,8 @@ const AdminUsers = () => {
                   <div style={{ fontSize: 12, color: "var(--muted)" }}>
                     {u.email} &bull; {u.mobile}
                   </div>
-                </div>
-              ),
-            },
-            {
-              key: "enrollment",
-              header: "Enrollment / Bar ID",
-              render: (u) => (
-                <div style={{ fontSize: 12.5 }}>
-                  <div>{u.profile?.enrollmentNumber || "Not set"}</div>
-                  <div style={{ color: "var(--muted)" }}>
+                  <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
+                    Enrollment: {u.profile?.enrollmentNumber || "Not set"} &bull; Bar ID:{" "}
                     {u.membership?.membershipIdCode || "No Bar ID"}
                   </div>
                 </div>
@@ -168,7 +256,7 @@ const AdminUsers = () => {
                 return allowRoleEdit ? (
                   <select
                     className="field"
-                    style={{ minHeight: 34, padding: "4px 8px", width: 165 }}
+                    style={{ minHeight: 30, padding: "3px 6px", width: 145, fontSize: 13 }}
                     value={u.role}
                     onChange={(e) => handleRoleChange(u._id, e.target.value)}
                   >
@@ -199,43 +287,281 @@ const AdminUsers = () => {
               header: "Actions",
               render: (u) => {
                 const canTouchTarget = isSuperAdmin || !ADMIN_ROLES.includes(u.role);
-                return canManageStatus && u._id !== currentUser?.id && canTouchTarget ? (
+                return (
                   <div className={styles.actionsCell}>
-                    {u.accountStatus !== "active" ? (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-primary"
-                        onClick={() => handleStatusChange(u._id, "active")}
-                      >
-                        Activate
-                      </button>
-                    ) : (
-                      <>
+                    {canManageStatus && u._id !== currentUser?.id && canTouchTarget && (
+                      u.accountStatus !== "active" ? (
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline"
+                          className="btn btn-sm btn-primary"
+                          onClick={() => handleStatusChange(u._id, "active")}
+                        >
+                          Activate
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`${styles.suspendBtn} btn btn-sm`}
                           onClick={() => handleStatusChange(u._id, "suspended")}
                         >
                           Suspend
                         </button>
+                      )
+                    )}
+
+                    <button
+                      type="button"
+                      className={styles.viewBtn}
+                      title="View user details"
+                      aria-label={`View ${u.fullName}`}
+                      onClick={() => handleViewUser(u._id)}
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    </button>
+
+                    {canEditProfiles && canTouchTarget && (
+                      <button
+                        type="button"
+                        className={styles.viewBtn}
+                        title="Edit user"
+                        aria-label={`Edit ${u.fullName}`}
+                        onClick={() => handleEditUser(u)}
+                      >
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M12 20h9" />
+                          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                        </svg>
+                      </button>
+                    )}
+
+                    {canManageStatus &&
+                      u._id !== currentUser?.id &&
+                      canTouchTarget &&
+                      u.accountStatus !== "deactivated" && (
                         <button
                           type="button"
-                          className="btn btn-sm btn-danger"
-                          onClick={() => handleStatusChange(u._id, "deactivated")}
+                          className={styles.viewBtn}
+                          title="Deactivate account"
+                          aria-label={`Deactivate ${u.fullName}`}
+                          onClick={() => setDeletingUser(u)}
                         >
-                          Deactivate
+                          <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M3 6h18" />
+                            <path d="M8 6V4h8v2" />
+                            <path d="m19 6-1 14H6L5 6" />
+                            <path d="M10 11v5" />
+                            <path d="M14 11v5" />
+                          </svg>
                         </button>
-                      </>
-                    )}
+                      )}
                   </div>
-                ) : (
-                  <span style={{ fontSize: 12, color: "var(--muted)" }}>Protected</span>
                 );
               },
             },
           ]}
         />
       </section>
+
+      {/* VIEW USER DETAILS MODAL */}
+      <Modal
+        isOpen={Boolean(selectedUser || viewLoading || viewError)}
+        onClose={() => {
+          setSelectedUser(null);
+          setViewError("");
+        }}
+        title="User Details"
+        maxWidth={650}
+      >
+        {viewLoading ? (
+          <p>Loading user details...</p>
+        ) : viewError ? (
+          <p className={styles.bannerErr}>{viewError}</p>
+        ) : selectedUser ? (
+          <div className={styles.memberDetails}>
+            <h3>{selectedUser.user?.fullName || "—"}</h3>
+            <p><strong>Email:</strong> {selectedUser.user?.email || "—"}</p>
+            <p><strong>Mobile:</strong> {selectedUser.user?.mobile || "—"}</p>
+            <p>
+              <strong>Role:</strong>{" "}
+              {ROLE_LABELS[selectedUser.user?.role] || selectedUser.user?.role || "—"}
+            </p>
+            <p><strong>Account Status:</strong> {selectedUser.user?.accountStatus || "—"}</p>
+
+            <hr />
+            <h4>Professional Details</h4>
+            <p>
+              <strong>Enrollment Number:</strong>{" "}
+              {selectedUser.profile?.enrollmentNumber || "Not set"}
+            </p>
+            <p>
+              <strong>Designation:</strong>{" "}
+              {selectedUser.profile?.professionalDesignation || "—"}
+            </p>
+            <p>
+              <strong>State Bar Council:</strong>{" "}
+              {selectedUser.profile?.stateBarCouncil || "—"}
+            </p>
+
+            <hr />
+            <h4>Membership Details</h4>
+            {selectedUser.memberships?.length ? (
+              selectedUser.memberships.map((membership) => (
+                <div key={membership._id}>
+                  <p><strong>Bar ID:</strong> {membership.membershipIdCode || "—"}</p>
+                  <p><strong>Status:</strong> {membership.status || "—"}</p>
+                  <p>
+                    <strong>Expiry Date:</strong>{" "}
+                    {membership.expiryDate
+                      ? new Date(membership.expiryDate).toLocaleDateString()
+                      : "Lifetime / Ongoing"}
+                  </p>
+                  <hr />
+                </div>
+              ))
+            ) : (
+              <p>No membership records found.</p>
+            )}
+          </div>
+        ) : null}
+      </Modal>
+
+      {/* EDIT USER MODAL */}
+      <Modal
+        isOpen={Boolean(editingUser)}
+        onClose={() => {
+          if (!editLoading) {
+            setEditingUser(null);
+            setEditError("");
+          }
+        }}
+        title="Edit User Details"
+        maxWidth={550}
+      >
+        <form onSubmit={handleSaveUser}>
+          <div className={styles.memberDetails} style={{ display: "grid", gap: 10 }}>
+            <label htmlFor="admin-edit-fullname">Full Name</label>
+            <input
+              id="admin-edit-fullname"
+              className="field"
+              type="text"
+              value={editForm.fullName}
+              onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })}
+              required
+            />
+
+            <label htmlFor="admin-edit-email">Email</label>
+            <input
+              id="admin-edit-email"
+              className="field"
+              type="email"
+              value={editForm.email}
+              onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+              required
+            />
+
+            <label htmlFor="admin-edit-mobile">Mobile</label>
+            <input
+              id="admin-edit-mobile"
+              className="field"
+              type="text"
+              value={editForm.mobile}
+              onChange={(e) => setEditForm({ ...editForm, mobile: e.target.value })}
+              required
+            />
+
+            {editError && <div className={styles.bannerErr}>{editError}</div>}
+
+            <button
+              type="submit"
+              className="btn btn-primary"
+              style={{ marginTop: 8 }}
+              disabled={editLoading}
+            >
+              {editLoading ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* DEACTIVATE ACCOUNT CONFIRMATION MODAL */}
+      <Modal
+        isOpen={Boolean(deletingUser)}
+        onClose={() => {
+          if (!deleteLoading) setDeletingUser(null);
+        }}
+        title="Deactivate User Account"
+        maxWidth={450}
+      >
+        <div className={styles.memberDetails}>
+          <p>
+            Are you sure you want to deactivate{" "}
+            <strong>{deletingUser?.fullName}</strong>?
+          </p>
+          <p>
+            This revokes active sessions and prevents login until an administrator reactivates the account.
+          </p>
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              gap: 10,
+              marginTop: 20,
+            }}
+          >
+            <button
+              type="button"
+              className="btn btn-outline"
+              disabled={deleteLoading}
+              onClick={() => setDeletingUser(null)}
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={deleteLoading}
+              onClick={confirmDeactivateUser}
+            >
+              {deleteLoading ? "Deactivating..." : "Deactivate Account"}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

@@ -708,6 +708,40 @@ describe("Bar Association Management System API & RBAC Suite", () => {
       .set("Authorization", `Bearer ${adminToken}`);
     const matchingApproved = usersAfterApprove.body.data.users.filter((u) => u._id === pendingUser._id.toString());
     assert.equal(matchingApproved.length, 1);
+
+    // Admin can update approved user details safely via PUT /users/admin/:id (updates mobileNormalized & rejects duplicates)
+    const editDetailsRes = await request(app)
+      .put(`/api/v1/users/admin/${pendingUser._id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        fullName: "Updated Stamp Vendor Name",
+        email: "updated.vendor@example.com",
+        mobile: "+91 98765-43298",
+      });
+    assert.equal(editDetailsRes.status, 200);
+    assert.equal(editDetailsRes.body.data.user.fullName, "Updated Stamp Vendor Name");
+    assert.equal(editDetailsRes.body.data.user.mobileNormalized, "9876543298");
+
+    const dupMobileEdit = await request(app)
+      .put(`/api/v1/users/admin/${pendingUser._id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        fullName: "Dup Mobile Try",
+        email: "updated.vendor@example.com",
+        mobile: "07552489102",
+      });
+    assert.equal(dupMobileEdit.status, 409);
+
+    const subAdminLoginRes = await request(app).post("/api/v1/auth/admin/login").send({
+      email: "admin@districtbarassociation.org",
+      password: "Admin@12345",
+    });
+    const superAdminRow = await User.findOne({ role: "SUPER_ADMIN" });
+    const adminEditSuperTry = await request(app)
+      .put(`/api/v1/users/admin/${superAdminRow._id}`)
+      .set("Authorization", `Bearer ${subAdminLoginRes.body.data.accessToken}`)
+      .send({ fullName: "Hacked", email: "superadmin@districtbarassociation.org", mobile: "9999999999" });
+    assert.equal(adminEditSuperTry.status, 403);
   });
 
   it("OTP security controls, role assignment on approval, and OTP-based password reset lifecycle", async () => {

@@ -5,6 +5,12 @@ import { RefreshToken } from "../../auth/auth.model.js";
 import Payment from "../../payments/payment.model.js";
 import Event from "../../events/event.model.js";
 import { AuditLog, SiteSetting } from "./admin.model.js";
+import {
+  normalizeEmail,
+  normalizeMobile,
+  isValidEmail,
+  isValidMobile,
+} from "../../otp/otp.service.js";
 
 const ALLOWED_ACCOUNT_STATUSES = ["pending_verification", "active", "rejected", "suspended", "deactivated"];
 const APPROVED_USER_STATUSES = ["active", "suspended", "deactivated"];
@@ -796,6 +802,142 @@ const getAuditLogs = async (req, res, next) => {
   }
 };
 
+const updateUserDetails = async (req, res, next) => {
+  try {
+    const rawFullName = String(req.body?.fullName || "").trim();
+    const rawEmail = String(req.body?.email || "").trim();
+    const rawMobile = String(req.body?.mobile || "").trim();
+
+    if (!rawFullName || !rawEmail || !rawMobile) {
+      return res.status(400).json({
+        success: false,
+        message: "Full name, email, and mobile are required.",
+        data: null,
+        error: "VALIDATION_ERROR",
+      });
+    }
+
+    const email = normalizeEmail(rawEmail);
+    if (!isValidEmail(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address.",
+        data: null,
+        error: ["email"],
+      });
+    }
+
+    const mobileNormalized = normalizeMobile(rawMobile);
+    if (!isValidMobile(mobileNormalized)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid mobile number.",
+        data: null,
+        error: ["mobile"],
+      });
+    }
+
+    const target = await User.findById(req.params.id);
+    if (!target) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+        data: null,
+        error: "NOT_FOUND",
+      });
+    }
+
+    const guardErr = checkAdminTargetGuard(target, req.user);
+    if (guardErr) {
+      return res.status(guardErr.status).json({
+        success: false,
+        message: guardErr.message,
+        data: null,
+        error: guardErr.error,
+      });
+    }
+
+    const [dupEmail, dupMobile] = await Promise.all([
+      User.findOne({ _id: { $ne: target._id }, email }).select("_id").lean(),
+      User.findOne({
+        _id: { $ne: target._id },
+        $or: [{ mobileNormalized }, { mobile: mobileNormalized }, { mobile: rawMobile }],
+      })
+        .select("_id")
+        .lean(),
+    ]);
+
+    if (dupEmail) {
+      return res.status(409).json({
+        success: false,
+        message: "Email address is already registered to another user.",
+        data: null,
+        error: ["email"],
+      });
+    }
+
+    if (dupMobile) {
+      return res.status(409).json({
+        success: false,
+        message: "Mobile number is already registered to another user.",
+        data: null,
+        error: ["mobile"],
+      });
+    }
+
+    const previousDetails = {
+      fullName: target.fullName,
+      email: target.email,
+      mobile: target.mobile,
+    };
+
+    target.fullName = rawFullName;
+    target.email = email;
+    target.mobile = rawMobile;
+    target.mobileNormalized = mobileNormalized;
+    await target.save();
+
+    await UserProfile.updateOne(
+      { userId: target._id },
+      { $set: { fullName: target.fullName } }
+    );
+
+    await AuditLog.create({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: "USER_DETAILS_UPDATED",
+      targetCollection: "users",
+      targetId: target._id.toString(),
+      changesSummary: {
+        previousDetails,
+        nextDetails: {
+          fullName: target.fullName,
+          email: target.email,
+          mobile: target.mobile,
+        },
+      },
+      ipAddress: req.ip || "",
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "User details updated successfully.",
+      data: { user: target },
+      error: null,
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Email or mobile number is already registered.",
+        data: null,
+        error: "DUPLICATE_USER",
+      });
+    }
+    next(err);
+  }
+};
+
 export {
   getAdminOverview,
   getSiteSettings,
@@ -809,6 +951,7 @@ export {
   rejectRegistration,
   updateUserStatus,
   updateUserRole,
+  updateUserDetails,
   adminGetAllProfiles,
   adminUpdateDirectoryStatus,
 };

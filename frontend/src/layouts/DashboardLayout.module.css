@@ -310,3 +310,61 @@
     padding: 0 9px;
   }
 }
+
+
+
+
+
+
+
+
+
+
+
+/* =================================
+   FIXED ADMIN SIDEBAR
+================================= */
+
+@media (min-width: 961px) {
+  .shell {
+    display: block;
+    min-height: 100vh;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 248px;
+    height: 100vh;
+    overflow: hidden;
+    z-index: 100;
+  }
+
+  .mainArea {
+    margin-left: 248px;
+    min-height: 100vh;
+    min-width: 0;
+  }
+}
+
+/* KEEP MOBILE DRAWER WORKING */
+@media (max-width: 960px) {
+  .shell {
+    display: block;
+  }
+
+  .sidebar {
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .mainArea {
+    margin-left: 0;
+    min-height: 100vh;
+  }
+}
+
+
+
