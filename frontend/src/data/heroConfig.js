@@ -5,8 +5,8 @@ export const HERO_CONFIG = {
     to: "/about",
   },
   ctaSecondary: {
-    label: "Membership & Benefits",
-    to: "/membership",
+    label: "Advocate Directory",
+    to: "/directory",
   },
   images: [
     { src: "/images/courthouse-exterior.jpg", alt: "District Courthouse Exterior" },

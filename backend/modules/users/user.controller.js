@@ -1,7 +1,5 @@
 import User from "./user.model.js";
 import UserProfile from "./userProfile.model.js";
-import { Membership } from "../memberships/membership.model.js";
-import Payment from "../payments/payment.model.js";
 import Notification from "../notifications/notification.model.js";
 import Event from "../events/event.model.js";
 
@@ -17,17 +15,11 @@ const getMyDashboard = async (req, res, next) => {
     const [
       user,
       profile,
-      activeMembership,
-      pendingPaymentsCount,
       unreadNotificationsCount,
       upcomingEvents,
     ] = await Promise.all([
       User.findById(req.user.id).select("fullName email mobile role accountStatus isEmailVerified").lean(),
       UserProfile.findOne({ userId: req.user.id }).lean(),
-      Membership.findOne({ userId: req.user.id, status: { $in: ["active", "pending"] } })
-        .populate("categoryId", "name admissionFee renewalFee durationMonths")
-        .lean(),
-      Payment.countDocuments({ userId: req.user.id, status: { $in: ["created", "pending"] } }),
       Notification.countDocuments({ userId: req.user.id, isRead: false }),
       Event.find({ status: "published", eventDate: { $gte: new Date() } }).sort({ eventDate: 1 }).limit(3).lean(),
     ]);
@@ -38,8 +30,6 @@ const getMyDashboard = async (req, res, next) => {
       data: {
         user,
         profile,
-        membership: activeMembership || null,
-        pendingPaymentsCount,
         unreadNotificationsCount,
         upcomingEvents,
       },

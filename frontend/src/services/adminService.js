@@ -16,18 +16,6 @@ export const adminService = {
   updateUserStatus: (id, body) => apiRequest(`/users/admin/${id}/status`, { method: "PATCH", body }),
   updateUserRole: (id, body) => apiRequest(`/users/admin/${id}/role`, { method: "PATCH", body }),
 
-  getApplications: (params, signal) => apiRequest("/memberships/admin/applications", { params, signal }),
-  reviewApplication: (id, body) =>
-    apiRequest(`/memberships/admin/applications/${id}/review`, { method: "PATCH", body }),
-  createCategory: (body) => apiRequest("/memberships/admin/categories", { method: "POST", body }),
-  updateCategory: (id, body) => apiRequest(`/memberships/admin/categories/${id}`, { method: "PUT", body }),
-  deleteCategory: (id) => apiRequest(`/memberships/admin/categories/${id}`, { method: "DELETE" }),
-
-  getAllPayments: (params, signal) => apiRequest("/payments/admin/all", { params, signal }),
-  verifyOfflinePayment: (id, body) =>
-    apiRequest(`/payments/${id}/verify-offline`, { method: "POST", body }),
-  refundPayment: (id, body) => apiRequest(`/payments/${id}/refund`, { method: "POST", body }),
-
   getPendingDocuments: (params, signal) => apiRequest("/documents/admin/pending", { params, signal }),
   verifyDocument: (id, body) => apiRequest(`/documents/${id}/verify`, { method: "PATCH", body }),
 

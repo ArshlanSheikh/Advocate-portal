@@ -20,7 +20,7 @@ const notificationSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["membership", "payment", "document", "notice", "system"],
+      enum: ["document", "notice", "system"],
       default: "system",
     },
     relatedEntityType: {

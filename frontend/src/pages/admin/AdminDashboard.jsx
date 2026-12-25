@@ -4,7 +4,7 @@ import { useFetch } from "../../hooks/useFetch.js";
 import { adminService } from "../../services/adminService.js";
 import Loader from "../../components/common/Loader/Loader.jsx";
 import EmptyState from "../../components/common/EmptyState/EmptyState.jsx";
-import { formatCurrency, formatDate, getStatusVariant } from "../../utils/formatters.js";
+import { formatDate, getStatusVariant } from "../../utils/formatters.js";
 import styles from "./AdminPages.module.css";
 
 const AdminDashboard = () => {
@@ -45,8 +45,7 @@ const AdminDashboard = () => {
       <h1>Administration Overview</h1>
 
       <p>
-        Live platform metrics, pending membership applications,
-        fee receipts, and recent activity.
+        Live platform metrics, pending user registration applications, and recent activity.
       </p>
     </div>
 
@@ -108,33 +107,9 @@ const AdminDashboard = () => {
   </div>
 
   <div className={styles.kpiCard}>
-    <span className={styles.kpiLabel}>Active Memberships</span>
-    <strong>{stats.activeMemberships ?? 0}</strong>
-    <span className={styles.kpiSubtitle}>Currently active members</span>
-  </div>
-
-  <div className={styles.kpiCard}>
-    <span className={styles.kpiLabel}>Pending Applications</span>
+    <span className={styles.kpiLabel}>Pending Registrations</span>
     <strong>{stats.pendingApplications ?? 0}</strong>
-    <span className={styles.kpiSubtitle}>Awaiting review</span>
-  </div>
-
-  <div className={styles.kpiCard}>
-    <span className={styles.kpiLabel}>Expired Memberships</span>
-    <strong>{stats.expiredMemberships ?? 0}</strong>
-    <span className={styles.kpiSubtitle}>Memberships expired</span>
-  </div>
-
-  <div className={styles.kpiCard}>
-    <span className={styles.kpiLabel}>Verified Fee Revenue</span>
-    <strong>{formatCurrency(stats.totalPaymentsAmount ?? 0)}</strong>
-    <span className={styles.kpiSubtitle}>Total verified payments</span>
-  </div>
-
-  <div className={styles.kpiCard}>
-    <span className={styles.kpiLabel}>Verified Transactions</span>
-    <strong>{stats.totalPaymentsCount ?? 0}</strong>
-    <span className={styles.kpiSubtitle}>Successfully verified</span>
+    <span className={styles.kpiSubtitle}>Users awaiting approval</span>
   </div>
 </div>
 

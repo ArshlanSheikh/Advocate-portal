@@ -61,7 +61,6 @@ const Footer = ({ settings }) => {
                   User sign in
                 </a>
               )}
-              <Link to={PATHS.MEMBERSHIP_INFO}>Membership &amp; fees</Link>
               <Link to={PATHS.RESOURCES}>Legal resources</Link>
               <Link to={PATHS.NOTICES}>Notices &amp; circulars</Link>
             </div>

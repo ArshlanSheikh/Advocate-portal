@@ -19,10 +19,8 @@ const AdminLayout = () => {
 
   const links = [
     { to: PATHS.ADMIN_DASHBOARD, label: "Overview", perm: "admin:overview" },
-    { to: PATHS.ADMIN_APPLICATIONS, label: "Applications", perm: ["user:read_all", "membership:read_all"] },
+    { to: PATHS.ADMIN_APPLICATIONS, label: "Applications", perm: "user:read_all" },
     { to: PATHS.ADMIN_USERS, label: "Users", perm: "user:read_all" },
-    { to: PATHS.ADMIN_MEMBERSHIPS, label: "Categories & Fees", perm: "membership:manage_categories" },
-    { to: PATHS.ADMIN_PAYMENTS, label: "Payments", perm: "payment:read_all" },
     { to: PATHS.ADMIN_COMMITTEE, label: "Committee CMS", perm: "committee:manage" },
     { to: PATHS.ADMIN_DIRECTORY, label: "Directory Moderation", perm: "profile:read_all" },
     { to: PATHS.ADMIN_GALLERY, label: "Gallery CMS", perm: "gallery:manage" },

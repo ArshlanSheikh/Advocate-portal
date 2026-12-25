@@ -30,7 +30,7 @@ export function resolveMediaUrl(url, fallback = "/images/president-portrait.jpg"
 
 export function getStatusVariant(status = "") {
   const s = String(status).toLowerCase();
-  if (["active", "verified", "approved", "paid", "published", "resolved", "open"].includes(s)) {
+  if (["active", "verified", "approved", "paid", "published", "resolved", "open", "completed", "success", "applied"].includes(s)) {
     return "success";
   }
   if (["pending", "pending_verification", "under_review", "draft", "in_progress", "upcoming", "created"].includes(s)) {

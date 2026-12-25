@@ -1,6 +1,5 @@
 import User, { USER_PORTAL_ROLES } from "../user.model.js";
 import UserProfile from "../userProfile.model.js";
-import { Membership } from "../../memberships/membership.model.js";
 import CommitteeMember from "../../committee/committee.model.js";
 import GalleryItem from "../../gallery/gallery.model.js";
 import Event from "../../events/event.model.js";
@@ -113,10 +112,9 @@ const getAboutPage = async (_req, res, next) => {
   }
 };
 
-const toPublicDirectoryUser = (profile, userMap, membershipMap) => {
+const toPublicDirectoryUser = (profile, userMap) => {
   const uid = profile.userId.toString();
   const user = userMap.get(uid);
-  const membership = membershipMap.get(uid);
   const vis = profile.publicVisibility || {};
 
   return {
@@ -133,7 +131,6 @@ const toPublicDirectoryUser = (profile, userMap, membershipMap) => {
     practiceAreas: profile.practiceAreas || [],
     experienceYears: profile.experienceYears || 0,
     bio: profile.bio || "",
-    membershipIdCode: membership?.membershipIdCode || null,
     chamberAddress: vis.showChamber ? profile.chamberAddress || "" : "",
     email: vis.showEmail && user ? user.email : null,
     phone: vis.showPhone && user ? user.mobile : null,
@@ -189,21 +186,15 @@ const getPublicDirectory = async (req, res, next) => {
     ]);
 
     const userIds = profiles.map((p) => p.userId);
-    const [users, memberships] = await Promise.all([
-      User.find({ _id: { $in: userIds }, accountStatus: "active" })
-        .select("_id email mobile role")
-        .lean(),
-      Membership.find({ userId: { $in: userIds }, status: "active" })
-        .select("userId membershipIdCode")
-        .lean(),
-    ]);
+    const users = await User.find({ _id: { $in: userIds }, accountStatus: "active" })
+      .select("_id email mobile role")
+      .lean();
 
     const userMap = new Map(users.map((u) => [u._id.toString(), u]));
-    const membershipMap = new Map(memberships.map((m) => [m.userId.toString(), m]));
 
     const directoryUsers = profiles
       .filter((p) => userMap.has(p.userId.toString()))
-      .map((p) => toPublicDirectoryUser(p, userMap, membershipMap));
+      .map((p) => toPublicDirectoryUser(p, userMap));
 
     return res.status(200).json({
       success: true,
@@ -238,14 +229,9 @@ const getPublicUserById = async (req, res, next) => {
       });
     }
 
-    const [user, membership] = await Promise.all([
-      User.findOne({ _id: profile.userId, role: { $in: USER_PORTAL_ROLES }, accountStatus: "active" })
-        .select("_id email mobile role")
-        .lean(),
-      Membership.findOne({ userId: profile.userId, status: "active" })
-        .select("userId membershipIdCode")
-        .lean(),
-    ]);
+    const user = await User.findOne({ _id: profile.userId, role: { $in: USER_PORTAL_ROLES }, accountStatus: "active" })
+      .select("_id email mobile role")
+      .lean();
 
     if (!user) {
       return res.status(404).json({
@@ -258,8 +244,7 @@ const getPublicUserById = async (req, res, next) => {
 
     const publicUser = toPublicDirectoryUser(
       profile,
-      new Map([[user._id.toString(), user]]),
-      membership ? new Map([[membership.userId.toString(), membership]]) : new Map()
+      new Map([[user._id.toString(), user]])
     );
 
     return res.status(200).json({

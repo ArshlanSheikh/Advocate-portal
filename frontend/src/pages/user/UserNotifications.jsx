@@ -27,7 +27,7 @@ const MemberNotifications = () => {
       <div className={styles.pageHeader}>
         <div>
           <h1>Notifications</h1>
-          <p>Membership status updates, document verifications, fee receipts, and circular alerts.</p>
+          <p>Document verifications, account status updates, and official circular alerts.</p>
         </div>
         {notifications.some((n) => !n.isRead) && (
           <button type="button" className="btn btn-sm btn-outline" onClick={handleMarkAll}>

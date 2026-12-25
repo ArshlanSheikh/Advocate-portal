@@ -50,9 +50,6 @@ const UserDirectoryProfile = () => {
                     {directoryUser.enrollmentNumber && (
                       <> &bull; Enrollment No: <strong>{directoryUser.enrollmentNumber}</strong></>
                     )}
-                    {directoryUser.membershipIdCode && (
-                      <> &bull; Bar ID: <strong>{directoryUser.membershipIdCode}</strong></>
-                    )}
                   </div>
                 </div>
               </div>

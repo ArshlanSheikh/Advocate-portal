@@ -24,7 +24,6 @@ import Committee from "../pages/public/Committee/Committee.jsx";
 import Resources from "../pages/public/Resources/Resources.jsx";
 import Gallery from "../pages/public/Gallery/Gallery.jsx";
 import Events from "../pages/public/Events/Events.jsx";
-import MembershipInfo from "../pages/public/MembershipInfo/MembershipInfo.jsx";
 import Contact from "../pages/public/Contact/Contact.jsx";
 
 // Standalone Admin Auth page
@@ -34,8 +33,6 @@ import AdminLogin from "../pages/auth/AdminLogin/AdminLogin.jsx";
 const UserLayout = lazy(() => import("../layouts/UserLayout/UserLayout.jsx"));
 const UserDashboard = lazy(() => import("../pages/user/UserDashboard.jsx"));
 const UserProfile = lazy(() => import("../pages/user/UserProfile.jsx"));
-const UserMembership = lazy(() => import("../pages/user/UserMembership.jsx"));
-const UserPayments = lazy(() => import("../pages/user/UserPayments.jsx"));
 const UserDocuments = lazy(() => import("../pages/user/UserDocuments.jsx"));
 const UserNotifications = lazy(() => import("../pages/user/UserNotifications.jsx"));
 
@@ -43,8 +40,6 @@ const AdminLayout = lazy(() => import("../layouts/AdminLayout/AdminLayout.jsx"))
 const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboard.jsx"));
 const AdminApplications = lazy(() => import("../pages/admin/AdminApplications.jsx"));
 const AdminUsers = lazy(() => import("../pages/admin/AdminUsers.jsx"));
-const AdminMemberships = lazy(() => import("../pages/admin/AdminMemberships.jsx"));
-const AdminPayments = lazy(() => import("../pages/admin/AdminPayments.jsx"));
 const AdminCommittee = lazy(() => import("../pages/admin/AdminCommittee.jsx"));
 const AdminDirectory = lazy(() => import("../pages/admin/AdminDirectory.jsx"));
 const AdminGallery = lazy(() => import("../pages/admin/AdminGallery.jsx"));
@@ -80,7 +75,6 @@ const AppRoutes = () => {
           <Route path={PATHS.RESOURCES} element={<Resources />} />
           <Route path={PATHS.GALLERY} element={<Gallery />} />
           <Route path={PATHS.EVENTS} element={<Events />} />
-          <Route path={PATHS.MEMBERSHIP_INFO} element={<MembershipInfo />} />
           <Route path={PATHS.CONTACT} element={<Contact />} />
         </Route>
 
@@ -94,8 +88,6 @@ const AppRoutes = () => {
           <Route element={<UserLayout />}>
             <Route path={PATHS.USER_DASHBOARD} element={<UserDashboard />} />
             <Route path={PATHS.USER_PROFILE} element={<UserProfile />} />
-            <Route path={PATHS.USER_MEMBERSHIP} element={<UserMembership />} />
-            <Route path={PATHS.USER_PAYMENTS} element={<UserPayments />} />
             <Route path={PATHS.USER_DOCUMENTS} element={<UserDocuments />} />
             <Route path={PATHS.USER_NOTIFICATIONS} element={<UserNotifications />} />
           </Route>
@@ -107,8 +99,6 @@ const AppRoutes = () => {
             <Route path={PATHS.ADMIN_DASHBOARD} element={<AdminDashboard />} />
             <Route path={PATHS.ADMIN_APPLICATIONS} element={<AdminApplications />} />
             <Route path={PATHS.ADMIN_USERS} element={<AdminUsers />} />
-            <Route path={PATHS.ADMIN_MEMBERSHIPS} element={<AdminMemberships />} />
-            <Route path={PATHS.ADMIN_PAYMENTS} element={<AdminPayments />} />
             <Route path={PATHS.ADMIN_COMMITTEE} element={<AdminCommittee />} />
             <Route path={PATHS.ADMIN_DIRECTORY} element={<AdminDirectory />} />
             <Route path={PATHS.ADMIN_GALLERY} element={<AdminGallery />} />

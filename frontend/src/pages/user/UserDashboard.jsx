@@ -19,7 +19,6 @@ const UserDashboard = () => {
 
   const completion = data?.profile?.completionPercentage ?? data?.completionPercentage ?? 0;
   const verificationStatus = data?.profile?.verificationStatus || data?.verificationStatus || "incomplete";
-  const membership = data?.membership;
   const latestNotices = STATIC_NOTICES.slice(0, 4);
   const upcomingEvents = data?.upcomingEvents || [];
   const portalMeta = ROLE_DASHBOARD_CONFIG[user?.role];
@@ -39,8 +38,8 @@ const UserDashboard = () => {
           <Link to={PATHS.USER_PROFILE} className="btn btn-sm btn-outline">
             Edit Profile
           </Link>
-          <Link to={PATHS.USER_MEMBERSHIP} className="btn btn-sm btn-primary">
-            Manage Membership
+          <Link to={PATHS.USER_DOCUMENTS} className="btn btn-sm btn-primary">
+            Manage Documents
           </Link>
         </div>
       </div>
@@ -57,33 +56,6 @@ const UserDashboard = () => {
             <span className={`status-pill status-pill--${getStatusVariant(verificationStatus)}`}>
               {verificationStatus}
             </span>
-          </div>
-        </div>
-
-        <div className={styles.kpiCard}>
-          <span>Membership Standing</span>
-          <strong>{membership?.membershipIdCode || "Pending"}</strong>
-          <div className={styles.kpiSub}>
-            {membership ? (
-              <>
-                {membership.categoryId?.name} &bull;{" "}
-                <span className={`status-pill status-pill--${getStatusVariant(membership.status)}`}>
-                  {membership.status}
-                </span>
-              </>
-            ) : (
-              "No active membership yet"
-            )}
-          </div>
-        </div>
-
-        <div className={styles.kpiCard}>
-          <span>Pending Payments</span>
-          <strong>{data?.pendingPaymentsCount ?? 0}</strong>
-          <div className={styles.kpiSub}>
-            <Link to={PATHS.USER_PAYMENTS} style={{ color: "var(--navy)", fontWeight: 700 }}>
-              View fee portal &rarr;
-            </Link>
           </div>
         </div>
 

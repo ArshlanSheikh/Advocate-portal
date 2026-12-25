@@ -9,6 +9,5 @@ export const publicService = {
     apiRequest("/committee", { params: { tenure }, signal }),
   getGallery: (params, signal) => apiRequest("/gallery", { params, signal }),
   getEvents: (params, signal) => apiRequest("/events", { params, signal }),
-  getMembershipCategories: (signal) => apiRequest("/memberships/categories", { signal }),
   submitEnquiry: (body) => apiRequest("/contacts", { method: "POST", body }),
 };

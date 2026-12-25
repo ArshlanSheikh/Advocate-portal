@@ -1,8 +1,6 @@
 import User, { USER_ROLES, USER_PORTAL_ROLES, ADMIN_PORTAL_ROLES } from "../user.model.js";
 import UserProfile from "../userProfile.model.js";
-import { Membership, MembershipApplication } from "../../memberships/membership.model.js";
 import { RefreshToken } from "../../auth/auth.model.js";
-import Payment from "../../payments/payment.model.js";
 import Event from "../../events/event.model.js";
 import { AuditLog, SiteSetting } from "./admin.model.js";
 import {
@@ -32,29 +30,17 @@ const resolveApplicationStatus = (user) => {
 
 const enrichUserRecords = async (users) => {
   const userIds = users.map((u) => u._id);
-  const [profiles, memberships] = await Promise.all([
-    UserProfile.find({ userId: { $in: userIds } })
-      .select("userId enrollmentNumber verificationStatus professionalDesignation")
-      .lean(),
-    Membership.find({ userId: { $in: userIds } })
-      .populate("categoryId", "name")
-      .sort({ createdAt: -1 })
-      .lean(),
-  ]);
+  const profiles = await UserProfile.find({ userId: { $in: userIds } })
+    .select("userId enrollmentNumber verificationStatus professionalDesignation")
+    .lean();
 
   const profileMap = new Map(profiles.map((p) => [p.userId.toString(), p]));
-  const membershipMap = new Map();
-  for (const m of memberships) {
-    const uid = m.userId.toString();
-    if (!membershipMap.has(uid)) membershipMap.set(uid, m);
-  }
 
   return users.map((u) => {
     const uid = u._id.toString();
     return {
       ...u,
       profile: profileMap.get(uid) || null,
-      membership: membershipMap.get(uid) || null,
     };
   });
 };
@@ -251,15 +237,12 @@ const getUserById = async (req, res, next) => {
       });
     }
 
-    const [profile, memberships] = await Promise.all([
-      UserProfile.findOne({ userId: user._id }).lean(),
-      Membership.find({ userId: user._id }).populate("categoryId", "name").lean(),
-    ]);
+    const profile = await UserProfile.findOne({ userId: user._id }).lean();
 
     return res.status(200).json({
       success: true,
       message: "User details retrieved",
-      data: { user, profile, memberships },
+      data: { user, profile },
       error: null,
     });
   } catch (err) {
@@ -679,23 +662,12 @@ const getAdminOverview = async (_req, res, next) => {
   try {
     const [
       totalUsers,
-      activeMemberships,
       pendingApplications,
-      expiredMemberships,
-      verifiedRevenueAgg,
-      pendingPayments,
       latestRegistrations,
       upcomingEvents,
     ] = await Promise.all([
       User.countDocuments({ role: { $in: USER_PORTAL_ROLES } }),
-      Membership.countDocuments({ status: "active" }),
-      MembershipApplication.countDocuments({ status: { $in: ["submitted", "under_review", "payment_pending"] } }),
-      Membership.countDocuments({ status: "expired" }),
-      Payment.aggregate([
-        { $match: { status: "verified" } },
-        { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } },
-      ]),
-      Payment.countDocuments({ status: { $in: ["created", "pending"] } }),
+      User.countDocuments({ role: { $in: USER_PORTAL_ROLES }, accountStatus: "pending_verification" }),
       User.find({ role: { $in: USER_PORTAL_ROLES } })
         .sort({ createdAt: -1 })
         .limit(5)
@@ -704,20 +676,13 @@ const getAdminOverview = async (_req, res, next) => {
       Event.find({ status: "published", eventDate: { $gte: new Date() } }).sort({ eventDate: 1 }).limit(5).lean(),
     ]);
 
-    const revenueStats = verifiedRevenueAgg[0] || { total: 0, count: 0 };
-
     return res.status(200).json({
       success: true,
       message: "Admin overview metrics retrieved",
       data: {
         stats: {
           totalUsers,
-          activeMemberships,
           pendingApplications,
-          expiredMemberships,
-          totalPaymentsAmount: revenueStats.total,
-          totalPaymentsCount: revenueStats.count,
-          pendingPayments,
         },
         latestRegistrations,
         upcomingEvents,

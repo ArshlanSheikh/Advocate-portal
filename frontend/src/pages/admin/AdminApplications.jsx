@@ -20,13 +20,11 @@ const AdminApplications = () => {
   const isSuperAdmin = user?.role === ROLES.SUPER_ADMIN;
   const canViewRegistrations = hasPermission(user, "user:read_all");
   const canManageRegistrations = hasPermission(user, "user:manage_status");
-  const canViewMemberships = hasPermission(user, "membership:read_all");
-  const canApproveMemberships = hasPermission(user, "membership:approve");
   const canVerifyDocs = hasPermission(user, "document:verify");
   const assignableRoles = isSuperAdmin ? Object.values(ROLES) : USER_PORTAL_ROLES;
 
   const [activeCategory, setActiveCategory] = useState(
-    canViewRegistrations ? "registration" : "membership"
+    canViewRegistrations ? "registration" : "documents"
   );
 
   // Category 1: User Registration Applications state
@@ -62,39 +60,22 @@ const AdminApplications = () => {
   const [regModalError, setRegModalError] = useState("");
   const [regSubmitting, setRegSubmitting] = useState(false);
 
-  // Category 2: Membership Applications state
-  const [statusFilter, setStatusFilter] = useState("all");
-  const {
-    data,
-    loading,
-    error,
-    refetch: refetchMemberships,
-  } = useFetch(
-    (signal) =>
-      canViewMemberships
-        ? adminService.getApplications({ status: statusFilter }, signal)
-        : Promise.resolve({ applications: [] }),
-    [canViewMemberships, statusFilter]
-  );
+  // Category 2: Pending Verification Documents state
   const {
     data: docsData,
     loading: docsLoading,
     refetch: refetchDocs,
   } = useFetch(
     (signal) =>
-      canViewMemberships
+      canVerifyDocs
         ? adminService.getPendingDocuments({}, signal)
         : Promise.resolve({ documents: [] }),
-    [canViewMemberships]
+    [canVerifyDocs]
   );
 
-  const [selectedApp, setSelectedApp] = useState(null);
-  const [remarks, setRemarks] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const [banner, setBanner] = useState({ type: "", text: "" });
 
   const regApplications = regData?.applications || [];
-  const applications = data?.applications || [];
   const pendingDocs = docsData?.documents || [];
 
   const openRegDetails = async (appRow) => {
@@ -152,27 +133,6 @@ const AdminApplications = () => {
     }
   };
 
-  const handleReview = async (decision) => {
-    if (!selectedApp) return;
-    if (decision === "rejected" && !remarks.trim()) {
-      setBanner({ type: "err", text: "Please provide remarks when rejecting an application." });
-      return;
-    }
-    setSubmitting(true);
-    setBanner({ type: "", text: "" });
-    try {
-      await adminService.reviewApplication(selectedApp._id, { decision, remarks });
-      setBanner({ type: "ok", text: `Application ${selectedApp.applicationNumber} ${decision}.` });
-      setSelectedApp(null);
-      setRemarks("");
-      refetchMemberships();
-    } catch (err) {
-      setBanner({ type: "err", text: err.message || "Review failed." });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const handleVerifyDoc = async (docId, status) => {
     try {
       await adminService.verifyDocument(docId, {
@@ -193,7 +153,7 @@ const AdminApplications = () => {
           <span className={styles.pageEyebrow}>Registry Governance</span>
           <h1>Applications Management</h1>
           <p>
-            Review incoming User Registration Applications separately from Bar Membership Applications and document checks.
+            Approve or reject incoming User Registration Applications and verify member supporting documents.
           </p>
         </div>
 
@@ -218,20 +178,20 @@ const AdminApplications = () => {
               User Registration Applications
             </button>
           )}
-          {canViewMemberships && (
+          {canVerifyDocs && (
             <button
               type="button"
               role="tab"
-              aria-selected={activeCategory === "membership"}
+              aria-selected={activeCategory === "documents"}
               className={`btn btn-sm ${
-                activeCategory === "membership" ? "btn-primary" : "btn-outline"
+                activeCategory === "documents" ? "btn-primary" : "btn-outline"
               }`}
               onClick={() => {
-                setActiveCategory("membership");
+                setActiveCategory("documents");
                 setBanner({ type: "", text: "" });
               }}
             >
-              Membership Applications
+              Verification Documents ({pendingDocs.length})
             </button>
           )}
         </div>
@@ -350,133 +310,62 @@ const AdminApplications = () => {
         </section>
       )}
 
-      {activeCategory === "membership" && canViewMemberships && (
-        <>
-          <section className={`${styles.panel} ${styles.applicationsPanel}`}>
-            <div className={styles.toolbar}>
-              <h2 style={{ margin: 0 }}>Membership Applications Queue</h2>
-              <select
-                className="field"
-                style={{ width: 200 }}
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option value="all">All Statuses</option>
-                <option value="submitted">Submitted</option>
-                <option value="under_review">Under Review</option>
-                <option value="approved">Approved</option>
-                <option value="rejected">Rejected</option>
-              </select>
-            </div>
-
-            <DataTable
-              loading={loading}
-              error={error}
-              rows={applications}
-              emptyTitle="No membership applications"
-              columns={[
-                { key: "applicationNumber", header: "App No.", render: (r) => <strong>{r.applicationNumber}</strong> },
-                {
-                  key: "applicant",
-                  header: "Applicant",
-                  render: (r) => (
-                    <div>
-                      <strong>{r.userId?.fullName || "—"}</strong>
-                      <div style={{ fontSize: 12, color: "var(--muted)" }}>{r.userId?.email}</div>
-                    </div>
-                  ),
-                },
-                { key: "category", header: "Category", render: (r) => r.categoryId?.name || "—" },
-                { key: "createdAt", header: "Submitted", render: (r) => formatDate(r.createdAt) },
-                {
-                  key: "status",
-                  header: "Status",
-                  render: (r) => (
-                    <span className={`status-pill status-pill--${getStatusVariant(r.status)}`}>
-                      {r.status}
-                    </span>
-                  ),
-                },
-                {
-                  key: "actions",
-                  header: "Review",
-                  render: (r) =>
-                    canApproveMemberships &&
-                    ["submitted", "under_review", "payment_pending"].includes(r.status) ? (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-primary"
-                        onClick={() => {
-                          setSelectedApp(r);
-                          setRemarks("");
-                        }}
-                      >
-                        Review
-                      </button>
-                    ) : (
-                      <span style={{ fontSize: 12, color: "var(--muted)" }}>{r.reviewRemarks || "—"}</span>
-                    ),
-                },
-              ]}
-            />
-          </section>
-
-          <section className={`${styles.panel} ${styles.documentsPanel}`}>
-            <h2>Pending Verification Documents</h2>
-            <DataTable
-              loading={docsLoading}
-              rows={pendingDocs}
-              emptyTitle="No pending documents"
-              columns={[
-                { key: "originalName", header: "Document", render: (r) => <strong>{r.originalName}</strong> },
-                { key: "documentType", header: "Type" },
-                { key: "user", header: "Member", render: (r) => r.userId?.fullName || r.userId?.email || "—" },
-                {
-                  key: "status",
-                  header: "Status",
-                  render: (r) => (
-                    <span className={`status-pill status-pill--${getStatusVariant(r.verificationStatus)}`}>
-                      {r.verificationStatus}
-                    </span>
-                  ),
-                },
-                {
-                  key: "actions",
-                  header: "Actions",
-                  render: (r) => (
-                    <div className={styles.actionsCell}>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline"
-                        onClick={() => userService.openDocumentDownload(r._id, r.originalName)}
-                      >
-                        Inspect File
-                      </button>
-                      {canVerifyDocs && (
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-primary"
-                            onClick={() => handleVerifyDoc(r._id, "approved")}
-                          >
-                            Verify
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-danger"
-                            onClick={() => handleVerifyDoc(r._id, "rejected")}
-                          >
-                            Reject
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  ),
-                },
-              ]}
-            />
-          </section>
-        </>
+      {activeCategory === "documents" && canVerifyDocs && (
+        <section className={`${styles.panel} ${styles.documentsPanel}`}>
+          <h2>Pending Verification Documents</h2>
+          <DataTable
+            loading={docsLoading}
+            rows={pendingDocs}
+            emptyTitle="No pending documents"
+            columns={[
+              { key: "originalName", header: "Document", render: (r) => <strong>{r.originalName}</strong> },
+              { key: "documentType", header: "Type" },
+              { key: "user", header: "User", render: (r) => r.userId?.fullName || r.userId?.email || "—" },
+              {
+                key: "status",
+                header: "Status",
+                render: (r) => (
+                  <span className={`status-pill status-pill--${getStatusVariant(r.verificationStatus)}`}>
+                    {r.verificationStatus}
+                  </span>
+                ),
+              },
+              {
+                key: "actions",
+                header: "Actions",
+                render: (r) => (
+                  <div className={styles.actionsCell}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline"
+                      onClick={() => userService.openDocumentDownload(r._id, r.originalName)}
+                    >
+                      Inspect File
+                    </button>
+                    {canVerifyDocs && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          onClick={() => handleVerifyDoc(r._id, "approved")}
+                        >
+                          Verify
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger"
+                          onClick={() => handleVerifyDoc(r._id, "rejected")}
+                        >
+                          Reject
+                        </button>
+                      </>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+          />
+        </section>
       )}
 
       {/* User Registration Application Details & Review Modal */}
@@ -605,47 +494,6 @@ const AdminApplications = () => {
         )}
       </Modal>
 
-      {/* Membership Application Review Modal */}
-      <Modal
-        isOpen={Boolean(selectedApp)}
-        onClose={() => setSelectedApp(null)}
-        title={`Review Application ${selectedApp?.applicationNumber || ""}`}
-      >
-        {selectedApp && (
-          <div className={styles.formGrid}>
-            <div><strong>Applicant:</strong> {selectedApp.userId?.fullName} ({selectedApp.userId?.email})</div>
-            <div><strong>Category:</strong> {selectedApp.categoryId?.name}</div>
-            <div><strong>Notes:</strong> {selectedApp.notes || "None"}</div>
-            <div className={styles.labelGroup}>
-              <label>Reviewer Remarks (required on rejection)</label>
-              <textarea
-                className="field"
-                rows={3}
-                value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
-              />
-            </div>
-            <div style={{ display: "flex", gap: 10 }}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={submitting}
-                onClick={() => handleReview("approved")}
-              >
-                Approve &amp; Issue Bar ID
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={submitting}
-                onClick={() => handleReview("rejected")}
-              >
-                Reject Application
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 };

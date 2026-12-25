@@ -430,15 +430,6 @@ const Header = ({ settings }) => {
               </li>
               <li>
                 <Link
-                  to={PATHS.MEMBERSHIP_INFO}
-                  className={styles.drawerNavLink}
-                  onClick={() => setDrawerOpen(false)}
-                >
-                  Membership &amp; Fees <span>&rarr;</span>
-                </Link>
-              </li>
-              <li>
-                <Link
                   to={PATHS.GALLERY}
                   className={styles.drawerNavLink}
                   onClick={() => setDrawerOpen(false)}

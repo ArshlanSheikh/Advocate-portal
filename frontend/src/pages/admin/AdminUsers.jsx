@@ -239,8 +239,7 @@ const AdminUsers = () => {
                     {u.email} &bull; {u.mobile}
                   </div>
                   <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
-                    Enrollment: {u.profile?.enrollmentNumber || "Not set"} &bull; Bar ID:{" "}
-                    {u.membership?.membershipIdCode || "No Bar ID"}
+                    Enrollment: {u.profile?.enrollmentNumber || "Not set"}
                   </div>
                 </div>
               ),
@@ -434,26 +433,6 @@ const AdminUsers = () => {
               <strong>State Bar Council:</strong>{" "}
               {selectedUser.profile?.stateBarCouncil || "—"}
             </p>
-
-            <hr />
-            <h4>Membership Details</h4>
-            {selectedUser.memberships?.length ? (
-              selectedUser.memberships.map((membership) => (
-                <div key={membership._id}>
-                  <p><strong>Bar ID:</strong> {membership.membershipIdCode || "—"}</p>
-                  <p><strong>Status:</strong> {membership.status || "—"}</p>
-                  <p>
-                    <strong>Expiry Date:</strong>{" "}
-                    {membership.expiryDate
-                      ? new Date(membership.expiryDate).toLocaleDateString()
-                      : "Lifetime / Ongoing"}
-                  </p>
-                  <hr />
-                </div>
-              ))
-            ) : (
-              <p>No membership records found.</p>
-            )}
           </div>
         ) : null}
       </Modal>

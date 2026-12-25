@@ -19,7 +19,7 @@ const AdminAuditLogs = () => {
       <div className={styles.pageHeader}>
         <div>
           <h1>Administrative Audit Logs</h1>
-          <p>Immutable log of role updates, membership approvals, refunds, document checks, and settings changes.</p>
+          <p>Immutable log of role updates, registration approvals, document checks, and settings changes.</p>
         </div>
       </div>
 

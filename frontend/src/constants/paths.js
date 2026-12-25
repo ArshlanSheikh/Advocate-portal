@@ -11,7 +11,6 @@ export const PATHS = {
   RESOURCES: "/resources",
   GALLERY: "/gallery",
   EVENTS: "/events",
-  MEMBERSHIP_INFO: "/membership",
   CONTACT: "/contact",
 
   LOGIN: "/auth/login",
@@ -21,16 +20,12 @@ export const PATHS = {
 
   USER_DASHBOARD: "/user/dashboard",
   USER_PROFILE: "/user/profile",
-  USER_MEMBERSHIP: "/user/membership",
-  USER_PAYMENTS: "/user/payments",
   USER_DOCUMENTS: "/user/documents",
   USER_NOTIFICATIONS: "/user/notifications",
 
   ADMIN_DASHBOARD: "/admin/dashboard",
   ADMIN_USERS: "/admin/users",
   ADMIN_APPLICATIONS: "/admin/applications",
-  ADMIN_MEMBERSHIPS: "/admin/memberships",
-  ADMIN_PAYMENTS: "/admin/payments",
   ADMIN_COMMITTEE: "/admin/committee",
   ADMIN_DIRECTORY: "/admin/directory",
   ADMIN_GALLERY: "/admin/gallery",

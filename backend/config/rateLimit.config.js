@@ -87,34 +87,4 @@ export const RATE_LIMIT_CONFIG = {
     },
     message: "Too many profile update requests. Please wait a moment and try again.",
   },
-
-  paymentAction: {
-    enabled: true,
-    windowMs: 60 * 1000,
-    limits: {
-      advocate: 10,
-      clerk: 10,
-      typist: 10,
-      stampVendor: 10,
-      admin: 25,
-      superAdmin: 40,
-      default: 10,
-    },
-    message: "Too many payment requests. Please wait before retrying.",
-  },
-
-  membershipApply: {
-    enabled: true,
-    windowMs: 15 * 60 * 1000,
-    limits: {
-      advocate: 10,
-      clerk: 10,
-      typist: 10,
-      stampVendor: 10,
-      admin: 25,
-      superAdmin: 50,
-      default: 10,
-    },
-    message: "Too many membership application requests. Please try again later.",
-  },
 };

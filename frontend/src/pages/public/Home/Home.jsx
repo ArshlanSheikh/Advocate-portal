@@ -192,38 +192,6 @@ const Home = () => {
             </Link>
           </div>
           <UserDirectoryGrid users={featuredUsers} />
-
-          <div className={styles.membershipBanner}>
-            <div>
-              <span className="kicker">Enrollment &amp; Renewal</span>
-              <h3>Apply for Bar Association Membership</h3>
-              <p>
-                New advocates and existing practitioners can submit credentials, verify Bar Council enrollment,
-                and settle annual or life membership dues digitally.
-              </p>
-            </div>
-            <div className={styles.bannerActions}>
-              <Link to={PATHS.MEMBERSHIP_INFO} className="btn btn-gold">
-                View Fee Schedule
-              </Link>
-              {isAuthenticated ? (
-                <Link to={PATHS.USER_MEMBERSHIP} className="btn btn-outline-light">
-                  Member Registration
-                </Link>
-              ) : (
-                <a
-                  href={PATHS.SIGNUP}
-                  className="btn btn-outline-light"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    openAuthModal("signup");
-                  }}
-                >
-                  Member Registration
-                </a>
-              )}
-            </div>
-          </div>
         </div>
       </section>
 

@@ -4,52 +4,17 @@ import connectDB from "./config/db.js";
 import User from "./modules/users/user.model.js";
 import { normalizeMobile } from "./modules/otp/otp.service.js";
 import UserProfile from "./modules/users/userProfile.model.js";
-import { MembershipCategory, Membership } from "./modules/memberships/membership.model.js";
 import CommitteeMember from "./modules/committee/committee.model.js";
 import GalleryItem from "./modules/gallery/gallery.model.js";
 import Event from "./modules/events/event.model.js";
 import { SiteSetting } from "./modules/users/admin/admin.model.js";
 
+
+
 export const seedDatabase = async () => {
   const existingSettings = await SiteSetting.findOne({ key: "default" });
   if (!existingSettings) {
     await SiteSetting.create({ key: "default" });
-  }
-
-  // Seed Membership Categories
-  if ((await MembershipCategory.countDocuments()) === 0) {
-    await MembershipCategory.insertMany([
-      {
-        name: "Junior Associate",
-        slug: "junior-associate",
-        description: "For advocates with under 3 years of standing at the Bar.",
-        admissionFee: 1500,
-        renewalFee: 1200,
-        durationMonths: 12,
-        benefits: ["Central Law Library Access", "CLE Mentorship & Workshops", "Smart Bar Identity Card"],
-        displayOrder: 1,
-      },
-      {
-        name: "Ordinary Member",
-        slug: "ordinary-member",
-        description: "Standard active membership for practicing advocates.",
-        admissionFee: 3500,
-        renewalFee: 2400,
-        durationMonths: 12,
-        benefits: ["General Body Voting Rights", "Chamber Allotment Eligibility", "Welfare & Group Medical Cover"],
-        displayOrder: 2,
-      },
-      {
-        name: "Life Member",
-        slug: "life-member",
-        description: "Permanent lifetime enrollment with full voting & facility rights.",
-        admissionFee: 25000,
-        renewalFee: 0,
-        durationMonths: null,
-        benefits: ["Lifetime Library & Gate Access", "Priority Chamber & Parking Registry", "Exempt from Annual Renewals"],
-        displayOrder: 3,
-      },
-    ]);
   }
 
   // Seed Super Admin, Admin, Practitioner Role Accounts, and Featured Advocates
@@ -138,8 +103,6 @@ export const seedDatabase = async () => {
       superAdmin = existing;
     }
   }
-
-  const ordinaryCat = await MembershipCategory.findOne({ slug: "ordinary-member" });
 
   const sampleAdvocates = [
     {
@@ -253,17 +216,6 @@ export const seedDatabase = async () => {
         publicVisibility: { showInDirectory: true, showPhone: true, showEmail: true, showChamber: true },
         verificationStatus: "verified",
       });
-
-      if (ordinaryCat) {
-        await Membership.create({
-          userId: user._id,
-          categoryId: ordinaryCat._id,
-          membershipIdCode: adv.code,
-          status: "active",
-          startDate: new Date("2026-01-01"),
-          expiryDate: new Date("2027-01-31"),
-        });
-      }
     }
   }
 

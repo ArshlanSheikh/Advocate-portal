@@ -42,7 +42,7 @@ export const ROLE_DASHBOARD_CONFIG = {
   [ROLES.ADVOCATE]: {
     dashboardPath: PATHS.USER_DASHBOARD,
     portalLabel: "Advocate Portal",
-    subtitle: "Manage your Bar standing, enrollment profile, dues, and official notices.",
+    subtitle: "Manage your Bar standing, enrollment profile, documents, and official notices.",
     badgeTone: "navy",
   },
   [ROLES.CLERK]: {
@@ -60,7 +60,7 @@ export const ROLE_DASHBOARD_CONFIG = {
   [ROLES.STAMP_VENDOR]: {
     dashboardPath: PATHS.USER_DASHBOARD,
     portalLabel: "Stamp Vendor Portal",
-    subtitle: "Manage your licensed vendor profile, membership standing, and notices.",
+    subtitle: "Manage your licensed vendor profile, documents, and notices.",
     badgeTone: "slate",
   },
 };

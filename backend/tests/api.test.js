@@ -7,8 +7,6 @@ import mongoose from "mongoose";
 process.env.NODE_ENV = "test";
 process.env.JWT_ACCESS_SECRET = "test_access_secret_key_for_unit_integration_tests";
 process.env.JWT_REFRESH_SECRET = "test_refresh_secret_key_for_unit_integration_tests";
-process.env.PAYMENT_MODE = "sandbox";
-process.env.RAZORPAY_KEY_SECRET = "test_rzp_secret_12345";
 process.env.OTP_RESEND_COOLDOWN_MS = "0";
 
 import app from "../app.js";
@@ -16,7 +14,6 @@ import connectDB from "../config/db.js";
 import { seedDatabase } from "../seed.js";
 import User from "../modules/users/user.model.js";
 import OtpToken from "../modules/otp/otp.model.js";
-import { MembershipCategory } from "../modules/memberships/membership.model.js";
 import {
   RATE_LIMIT_SETTINGS,
   GLOBAL_RATE_LIMIT,
@@ -28,18 +25,12 @@ let mongoServer;
 let memberToken;
 let member2Token;
 let adminToken;
-let ordinaryCategoryId;
-let memberPaymentId;
-let memberAppId;
 
 describe("Bar Association Management System API & RBAC Suite", () => {
   before(async () => {
     mongoServer = await MongoMemoryServer.create();
     await connectDB(mongoServer.getUri());
     await seedDatabase();
-
-    const cat = await MembershipCategory.findOne({ slug: "ordinary-member" });
-    ordinaryCategoryId = cat._id.toString();
   });
 
   after(async () => {
@@ -379,65 +370,17 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     assert.equal(oldRouteRes.status, 404);
   });
 
-  it("Membership Application -> Payment Order & HMAC Signature Verification -> Admin Approval flow", async () => {
-    const appRes = await request(app)
-      .post("/api/v1/memberships/applications")
-      .set("Authorization", `Bearer ${memberToken}`)
-      .send({ categoryId: ordinaryCategoryId, declarationAccepted: true });
-    assert.equal(appRes.status, 201);
-    memberAppId = appRes.body.data.application._id;
-
-    // Create payment order (DB fee = 3500 + 200 = 3700)
-    const orderRes = await request(app)
-      .post("/api/v1/payments/create-order")
-      .set("Authorization", `Bearer ${memberToken}`)
-      .send({ paymentType: "admission", categoryId: ordinaryCategoryId, applicationId: memberAppId });
-    assert.equal(orderRes.status, 201);
-    assert.equal(orderRes.body.data.payment.amount, 3700);
-    memberPaymentId = orderRes.body.data.payment._id;
-
-    const helper = orderRes.body.data.gatewayOrder.sandboxHelper;
-
-    // Tampered signature must fail
-    const badVerify = await request(app)
-      .post("/api/v1/payments/verify")
-      .set("Authorization", `Bearer ${memberToken}`)
-      .send({
-        paymentId: memberPaymentId,
-        gatewayOrderId: helper.gatewayOrderId,
-        gatewayPaymentId: helper.gatewayPaymentId,
-        gatewaySignature: "tampered_invalid_signature",
-      });
-    assert.equal(badVerify.status, 400);
-
-    // Valid HMAC signature must succeed
-    const goodVerify = await request(app)
-      .post("/api/v1/payments/verify")
-      .set("Authorization", `Bearer ${memberToken}`)
-      .send({
-        paymentId: memberPaymentId,
-        gatewayOrderId: helper.gatewayOrderId,
-        gatewayPaymentId: helper.gatewayPaymentId,
-        gatewaySignature: helper.gatewaySignature,
-      });
-    assert.equal(goodVerify.status, 200);
-    assert.equal(goodVerify.body.data.payment.status, "verified");
-    assert.ok(goodVerify.body.data.payment.receiptNumber);
-
-    // IDOR check: Member 2 cannot view Member 1's receipt
-    const idorReceipt = await request(app)
-      .get(`/api/v1/payments/${memberPaymentId}/receipt`)
-      .set("Authorization", `Bearer ${member2Token}`);
-    assert.equal(idorReceipt.status, 403);
-
-    // Admin approves application
-    const approveRes = await request(app)
-      .patch(`/api/v1/memberships/admin/applications/${memberAppId}/review`)
-      .set("Authorization", `Bearer ${adminToken}`)
-      .send({ decision: "approved", remarks: "All documents verified" });
-    assert.equal(approveRes.status, 200);
-    assert.equal(approveRes.body.data.membership.status, "active");
-    assert.ok(approveRes.body.data.membership.membershipIdCode.startsWith("DBA-"));
+  it("Removed Membership and Payment endpoints cleanly return 404", async () => {
+    const [memPlansRes, memMeRes, payMeRes, payOrderRes] = await Promise.all([
+      request(app).get("/api/v1/memberships/plans"),
+      request(app).get("/api/v1/memberships/me").set("Authorization", `Bearer ${memberToken}`),
+      request(app).get("/api/v1/payments/me").set("Authorization", `Bearer ${memberToken}`),
+      request(app).post("/api/v1/payments/create-order").set("Authorization", `Bearer ${memberToken}`),
+    ]);
+    assert.equal(memPlansRes.status, 404);
+    assert.equal(memMeRes.status, 404);
+    assert.equal(payMeRes.status, 404);
+    assert.equal(payOrderRes.status, 404);
   });
 
   it("Global rate limiter shares one counter per user/IP across routes and excludes /api/v1/health", async () => {
@@ -1072,12 +1015,11 @@ describe("Bar Association Management System API & RBAC Suite", () => {
   it("End-to-end route sync check across Public, Contacts, Committee, Gallery, Events, Documents, Notifications, and Admin", async () => {
     defaultRateLimitStore.clear();
 
-    const [aboutRes, commRes, galRes, evtRes, catRes] = await Promise.all([
+    const [aboutRes, commRes, galRes, evtRes] = await Promise.all([
       request(app).get("/api/v1/users/public/about"),
       request(app).get("/api/v1/committee?tenure=current"),
       request(app).get("/api/v1/gallery"),
       request(app).get("/api/v1/events"),
-      request(app).get("/api/v1/memberships/categories"),
     ]);
     assert.equal(aboutRes.status, 200);
     assert.ok(aboutRes.body.data.associationName);
@@ -1087,8 +1029,6 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     assert.ok(Array.isArray(galRes.body.data.items));
     assert.equal(evtRes.status, 200);
     assert.ok(Array.isArray(evtRes.body.data.events));
-    assert.equal(catRes.status, 200);
-    assert.ok(catRes.body.data.categories.length >= 1);
 
     // Contact enquiry submit -> Admin list -> Admin resolve
     const contactCreate = await request(app).post("/api/v1/contacts").send({

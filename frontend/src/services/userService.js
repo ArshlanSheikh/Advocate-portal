@@ -7,14 +7,6 @@ export const userService = {
   uploadPhoto: (formData) =>
     apiRequest("/users/me/photo", { method: "PATCH", body: formData, isFormData: true }),
 
-  getMembership: (signal) => apiRequest("/memberships/me", { signal }),
-  submitApplication: (body) => apiRequest("/memberships/applications", { method: "POST", body }),
-
-  getPayments: (params, signal) => apiRequest("/payments/me", { params, signal }),
-  createPaymentOrder: (body) => apiRequest("/payments/create-order", { method: "POST", body }),
-  verifyPayment: (body) => apiRequest("/payments/verify", { method: "POST", body }),
-  getReceipt: (id, signal) => apiRequest(`/payments/${id}/receipt`, { signal }),
-
   getDocuments: (signal) => apiRequest("/documents/me", { signal }),
   uploadDocument: (formData) =>
     apiRequest("/documents", { method: "POST", body: formData, isFormData: true }),
