@@ -86,11 +86,18 @@ const Header = ({ settings, onAccountClick }) => {
     <>
       <div className={styles.topline}>
         <div className={` ${styles.toplineInner}`}>
-          <span>Official website of the {associationName}</span>
-          <span className={styles.toplineRight}>
+          <span className={styles.toplineText}>
+            <img
+              src="/images/Emblem_of_India.svg"
+              alt="National Emblem of India"
+              className={styles.ashokaIcon}
+            />
+            Official website of the {associationName}
+          </span>
+          {/* <span className={styles.toplineRight}>
             Helpdesk: {phone} &nbsp;|&nbsp;{" "}
             <Link to={PATHS.CONTACT}>Contact office</Link>
-          </span>
+          </span> */}
         </div>
       </div>
 
@@ -104,8 +111,8 @@ const Header = ({ settings, onAccountClick }) => {
             aria-expanded={drawerOpen}
           >
             <svg
-              width="22"
-              height="22"
+              width="32"
+              height="25"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"

@@ -25,11 +25,23 @@
   color: white;
 }
 
+.toplineText {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ashokaIcon {
+  width: 18px;
+  height: 22px;
+  object-fit: contain;
+}
+
 .header {
   /* background: #fff; */
       /* background-color: #333; */
-      background-color: black;
-   /* background-color: red; */
+      /* background-color: black; */
+  background: var(--navy-deep);
+  
   position: sticky;
   top: 0;
   z-index: 95;
@@ -43,6 +55,7 @@
   grid-template-columns: 44px 1fr 44px;
   align-items: center;
   gap: 8px;
+   position: relative;
 }
 
 .hamburgerTrigger {
@@ -52,7 +65,8 @@
   padding: 0;
   width: 44px;
   height: 44px;
-  color: var(--navy);
+  /* color: var(--navy); */
+  color: white;
   align-items: center;
   justify-content: center;
 }
@@ -383,6 +397,27 @@
   .brandCentered strong {
     font-size: 15.5px;
   }
+}
+@media (max-width: 639px) {
+  .toplineInner {
+    display: flex;
+    align-items: center;
+    /* justify-content: center; */
+    flex-wrap: nowrap;
+  }
+
+  .toplineText {
+    white-space: nowrap;
+    font-size: 11px;
+    gap: 6px;
+  }
+
+  .ashokaIcon {
+    width: 16px;
+    height: 19px;
+    flex-shrink: 0;
+  }
+   
 }
 
 @media (min-width: 1024px) {

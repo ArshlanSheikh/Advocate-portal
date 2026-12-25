@@ -1,5 +1,5 @@
 export const HERO_CONFIG = {
-  heading: "Chhatarpur Bar Associstion.",
+  // heading: "Chhatarpur Bar Associstion.",
   ctaPrimary: {
     label: "Explore Association \u2192",
     to: "/about",
