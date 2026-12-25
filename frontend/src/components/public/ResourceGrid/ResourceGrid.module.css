@@ -62,3 +62,35 @@
     padding: 18px 12px;
   }
 }
+@media (max-width: 639px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+      /* grid-template-columns: repeat(6, 1fr); */
+    gap: 6px;
+  }
+
+  .card {
+    min-width: 0px;
+    /* max-width: 100px; */
+    min-height: 50px;
+    padding: 7px 4px;
+    gap: 15px;
+    border-radius: 9px;
+  }
+
+  .iconWrap {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+  }
+
+  .iconWrap svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .title {
+    font-size: 10px;
+    line-height: 13px;
+  }
+}

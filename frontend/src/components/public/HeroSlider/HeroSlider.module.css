@@ -8,6 +8,7 @@
   overflow: hidden;
   display: flex;
   align-items: center;
+  /* background-color: red; */
 }
 
 .mediaStage {
@@ -193,5 +194,20 @@
   .copy h1 {
     font-size: 42px;
     line-height: 1.25;
+  }
+}
+@media (max-width: 639px) {
+  .hero {
+    height: 30vh;
+    height: 30svh;
+    min-height: 0;
+  }
+}
+@media (min-width: 640px) {
+  .card:hover,
+  .card:focus-visible {
+    background: #502d2d;
+    border-color: var(--gold);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
   }
 }

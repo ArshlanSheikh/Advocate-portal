@@ -230,3 +230,8 @@ button {
     padding: 20px;
   }
 }
+@media (max-width: 639px) {
+  .section{
+    padding: 20px 0;
+  }
+}

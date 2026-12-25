@@ -180,3 +180,9 @@
     height: auto;
   }
 }
+
+@media (max-width: 639px) {
+  .bar {
+    display: none;
+  }
+}

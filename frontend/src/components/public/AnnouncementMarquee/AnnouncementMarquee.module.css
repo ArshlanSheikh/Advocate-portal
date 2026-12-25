@@ -1,7 +1,7 @@
 /* Full-Width Right-to-Left Marquee — Same Dark Navy as Top Header */
 .bar {
-  /* background: var(--navy-deep); */
-  background-color: black;
+  background: var(--navy-deep);
+  /* background-color: black; */
   /* background-color: black; */
   color: #f1f5f9;
   border-bottom: 1px solid var(--navy2);
@@ -85,5 +85,11 @@
 
   .viewport {
     overflow-x: auto;
+  }
+}
+@media (max-width: 639px) {
+  .bar {
+    height: 50px;
+      font-size: 8px;
   }
 }

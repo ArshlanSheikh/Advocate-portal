@@ -5,8 +5,12 @@ import styles from "./VerticalNotices.module.css";
 
 const STEP_INTERVAL_MS = 3800;
 
-const VerticalNotices = ({ notices = STATIC_NOTICES }) => {
-  const [paused, setPaused] = useState(false);
+const VerticalNotices = ({
+  notices = STATIC_NOTICES,
+  paused,
+  setPaused,
+}) => {
+  // const [paused, setPaused] = useState(false);
   const [startIndex, setStartIndex] = useState(0);
   const [shifting, setShifting] = useState(false);
   const [activeNotice, setActiveNotice] = useState(null);
@@ -53,7 +57,7 @@ const VerticalNotices = ({ notices = STATIC_NOTICES }) => {
       <div className={styles.sliderCard}>
         {!reducedMotion && (
           <div className={styles.bar}>
-            <span>Live Notice Feed (Hover to pause)</span>
+            <span>Live Notice Feed </span>
             <button
               type="button"
               className="btn btn-sm btn-outline"
