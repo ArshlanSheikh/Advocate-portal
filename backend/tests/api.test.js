@@ -370,8 +370,8 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     assert.equal(oldRouteRes.status, 404);
   });
 
-  it("Removed Membership and Payment endpoints cleanly return 404", async () => {
-    const [memPlansRes, memMeRes, payMeRes, payOrderRes] = await Promise.all([
+  it("Removed Membership and legacy Payment create-order routes return 404 while new /payments/me returns 200", async () => {
+    const [memPlansRes, memMeRes, payMeRes, legacyOrderRes] = await Promise.all([
       request(app).get("/api/v1/memberships/plans"),
       request(app).get("/api/v1/memberships/me").set("Authorization", `Bearer ${memberToken}`),
       request(app).get("/api/v1/payments/me").set("Authorization", `Bearer ${memberToken}`),
@@ -379,8 +379,8 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     ]);
     assert.equal(memPlansRes.status, 404);
     assert.equal(memMeRes.status, 404);
-    assert.equal(payMeRes.status, 404);
-    assert.equal(payOrderRes.status, 404);
+    assert.equal(payMeRes.status, 200);
+    assert.equal(legacyOrderRes.status, 404);
   });
 
   it("Global rate limiter shares one counter per user/IP across routes and excludes /api/v1/health", async () => {

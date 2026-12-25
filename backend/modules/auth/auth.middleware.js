@@ -4,6 +4,8 @@ import User from "../users/user.model.js";
 const MEMBER_BASE_PERMISSIONS = [
   "public:read",
   "profile:manage_own",
+  "payment:create_own",
+  "payment:read_own",
   "document:manage_own",
   "notification:read_own",
 ];
@@ -17,6 +19,9 @@ export const ROLE_PERMISSIONS = {
     ...MEMBER_BASE_PERMISSIONS,
     "profile:read_all",
     "profile:manage_all",
+    "payment:read_all",
+    "payment:record_offline",
+    "payment:refund",
     "document:verify",
     "admin:overview",
     "user:read_all",
