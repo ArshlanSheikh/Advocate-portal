@@ -13,11 +13,16 @@ export function formatCurrency(amount, currency = "INR") {
     return new Intl.NumberFormat("en-IN", {
       style: "currency",
       currency,
-      maximumFractionDigits: 0,
+      maximumFractionDigits: 2,
+      minimumFractionDigits: Number.isInteger(num) ? 0 : 2,
     }).format(num);
   } catch {
     return `₹${num}`;
   }
+}
+
+export function formatPaise(paise, currency = "INR") {
+  return formatCurrency(Number(paise || 0) / 100, currency);
 }
 
 export function resolveMediaUrl(url, fallback = "/images/president-portrait.jpg") {
@@ -33,10 +38,10 @@ export function getStatusVariant(status = "") {
   if (["active", "verified", "approved", "paid", "published", "resolved", "open", "completed", "success", "applied"].includes(s)) {
     return "success";
   }
-  if (["pending", "pending_verification", "under_review", "draft", "in_progress", "upcoming", "created"].includes(s)) {
+  if (["pending", "pending_verification", "under_review", "draft", "in_progress", "upcoming", "created", "partially_refunded"].includes(s)) {
     return "warning";
   }
-  if (["rejected", "suspended", "expired", "failed", "refunded", "cancelled", "archived"].includes(s)) {
+  if (["rejected", "suspended", "expired", "failed", "refunded", "cancelled", "archived", "overdue", "blocked"].includes(s)) {
     return "danger";
   }
   return "neutral";

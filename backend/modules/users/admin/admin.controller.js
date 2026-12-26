@@ -1,6 +1,7 @@
 import User, { USER_ROLES, USER_PORTAL_ROLES, ADMIN_PORTAL_ROLES } from "../user.model.js";
 import UserProfile from "../userProfile.model.js";
 import { RefreshToken } from "../../auth/auth.model.js";
+import { enrollmentService } from "../../membership/index.js";
 import Event from "../../events/event.model.js";
 import { AuditLog, SiteSetting } from "./admin.model.js";
 import {
@@ -316,6 +317,8 @@ const approveRegistration = async (req, res, next) => {
       );
     }
 
+    await enrollmentService.evaluateEligibilityForUser(target._id);
+
     await AuditLog.create({
       actorId: req.user.id,
       actorRole: req.user.role,
@@ -468,6 +471,8 @@ const updateUserStatus = async (req, res, next) => {
 
     if (accountStatus !== "active") {
       await revokeUserSessions(target._id);
+    } else {
+      await enrollmentService.evaluateEligibilityForUser(target._id);
     }
 
     await AuditLog.create({
@@ -557,6 +562,9 @@ const updateUserRole = async (req, res, next) => {
 
     if (previousRole !== role) {
       await revokeUserSessions(target._id);
+    }
+    if (target.accountStatus === "active") {
+      await enrollmentService.evaluateEligibilityForUser(target._id);
     }
 
     await AuditLog.create({

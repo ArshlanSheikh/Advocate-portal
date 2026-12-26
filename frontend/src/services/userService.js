@@ -7,6 +7,16 @@ export const userService = {
   uploadPhoto: (formData) =>
     apiRequest("/users/me/photo", { method: "PATCH", body: formData, isFormData: true }),
 
+  getMemberships: (signal) => apiRequest("/memberships/me", { signal }),
+  getMembershipDetail: (id, signal) => apiRequest(`/memberships/me/${id}`, { signal }),
+  getMembershipInstallments: (id, signal) => apiRequest(`/memberships/me/${id}/installments`, { signal }),
+  getMembershipPayments: (id, params, signal) => apiRequest(`/memberships/me/${id}/payments`, { params, signal }),
+  initiateMembershipOrder: (id, body) => apiRequest(`/memberships/${id}/pay`, { method: "POST", body }),
+
+  verifyOnlinePayment: (body) => apiRequest("/payments/verify", { method: "POST", body }),
+  cancelPendingPayment: (paymentId) => apiRequest(`/payments/${paymentId}/cancel`, { method: "POST" }),
+  getPaymentById: (paymentId, signal) => apiRequest(`/payments/${paymentId}`, { signal }),
+
   getDocuments: (signal) => apiRequest("/documents/me", { signal }),
   uploadDocument: (formData) =>
     apiRequest("/documents", { method: "POST", body: formData, isFormData: true }),

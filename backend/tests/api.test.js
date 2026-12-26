@@ -370,7 +370,7 @@ describe("Bar Association Management System API & RBAC Suite", () => {
     assert.equal(oldRouteRes.status, 404);
   });
 
-  it("Removed Membership and legacy Payment create-order routes return 404 while new /payments/me returns 200", async () => {
+  it("Removed legacy Membership/plans and Payment/create-order routes return 404 while new /memberships/me and /payments/me return 200", async () => {
     const [memPlansRes, memMeRes, payMeRes, legacyOrderRes] = await Promise.all([
       request(app).get("/api/v1/memberships/plans"),
       request(app).get("/api/v1/memberships/me").set("Authorization", `Bearer ${memberToken}`),
@@ -378,7 +378,7 @@ describe("Bar Association Management System API & RBAC Suite", () => {
       request(app).post("/api/v1/payments/create-order").set("Authorization", `Bearer ${memberToken}`),
     ]);
     assert.equal(memPlansRes.status, 404);
-    assert.equal(memMeRes.status, 404);
+    assert.equal(memMeRes.status, 200);
     assert.equal(payMeRes.status, 200);
     assert.equal(legacyOrderRes.status, 404);
   });

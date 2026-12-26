@@ -6,13 +6,15 @@ import { useFetch } from "../../hooks/useFetch.js";
 import { userService } from "../../services/userService.js";
 import Loader from "../../components/common/Loader/Loader.jsx";
 import EmptyState from "../../components/common/EmptyState/EmptyState.jsx";
-import { formatDate, getStatusVariant } from "../../utils/formatters.js";
+import { formatDate, formatPaise, getStatusVariant } from "../../utils/formatters.js";
 import { STATIC_NOTICES } from "../../data/staticNotices.js";
 import styles from "./UserPages.module.css";
 
 const UserDashboard = () => {
   const { user } = useAuth();
   const { data, loading, error } = useFetch((signal) => userService.getDashboard(signal), []);
+  const { data: memData } = useFetch((signal) => userService.getMemberships(signal), []);
+  const primaryMembership = memData?.memberships?.[0] || null;
 
   if (loading) return <Loader label="Loading user dashboard..." />;
   if (error) return <EmptyState title="Unable to load dashboard" message={error} />;
@@ -38,6 +40,9 @@ const UserDashboard = () => {
           <Link to={PATHS.USER_PROFILE} className="btn btn-sm btn-outline">
             Edit Profile
           </Link>
+          <Link to={PATHS.USER_MEMBERSHIP} className="btn btn-sm btn-outline">
+            My Membership
+          </Link>
           <Link to={PATHS.USER_DOCUMENTS} className="btn btn-sm btn-primary">
             Manage Documents
           </Link>
@@ -56,6 +61,29 @@ const UserDashboard = () => {
             <span className={`status-pill status-pill--${getStatusVariant(verificationStatus)}`}>
               {verificationStatus}
             </span>
+          </div>
+        </div>
+
+        <div className={styles.kpiCard}>
+          <span>Membership Standing</span>
+          <strong>
+            {primaryMembership ? primaryMembership.status : "No Active Plan"}
+          </strong>
+          <div className={styles.kpiSub}>
+            {primaryMembership ? (
+              <>
+                {primaryMembership.membershipSnapshot?.name} ({primaryMembership.paidMonths}/
+                {primaryMembership.totalMonths} paid &bull; Due{" "}
+                {formatPaise(primaryMembership.remainingAmount)}) &bull;{" "}
+                <Link to={PATHS.USER_MEMBERSHIP} style={{ color: "var(--navy)", fontWeight: 700 }}>
+                  View / Pay &rarr;
+                </Link>
+              </>
+            ) : (
+              <Link to={PATHS.USER_MEMBERSHIP} style={{ color: "var(--navy)", fontWeight: 700 }}>
+                Open membership section &rarr;
+              </Link>
+            )}
           </div>
         </div>
 

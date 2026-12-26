@@ -16,6 +16,22 @@ export const adminService = {
   updateUserStatus: (id, body) => apiRequest(`/users/admin/${id}/status`, { method: "PATCH", body }),
   updateUserRole: (id, body) => apiRequest(`/users/admin/${id}/role`, { method: "PATCH", body }),
 
+  getMembershipDashboard: (signal) => apiRequest("/memberships/admin/dashboard", { signal }),
+  getMembershipPlans: (params, signal) => apiRequest("/memberships/admin", { params, signal }),
+  createMembershipPlan: (body) => apiRequest("/memberships/admin", { method: "POST", body }),
+  getMembershipPlanDetail: (id, signal) => apiRequest(`/memberships/admin/${id}`, { signal }),
+  updateMembershipPlan: (id, body) => apiRequest(`/memberships/admin/${id}`, { method: "PATCH", body }),
+  setMembershipPlanStatus: (id, body) => apiRequest(`/memberships/admin/${id}/status`, { method: "PATCH", body }),
+
+  getEnrolledMemberships: (params, signal) => apiRequest("/memberships/admin/users", { params, signal }),
+  getEnrolledMembershipDetail: (id, signal) => apiRequest(`/memberships/admin/users/${id}`, { signal }),
+  recordOfflineMembershipPayment: (id, body) =>
+    apiRequest(`/memberships/admin/${id}/offline-payment`, { method: "POST", body }),
+  blockUserMembership: (id, body) => apiRequest(`/memberships/admin/${id}/block`, { method: "PATCH", body }),
+  unblockUserMembership: (id) => apiRequest(`/memberships/admin/${id}/unblock`, { method: "PATCH" }),
+  refundUserMembership: (id, body) => apiRequest(`/memberships/admin/${id}/refund`, { method: "POST", body }),
+  getPaymentById: (paymentId, signal) => apiRequest(`/payments/${paymentId}`, { signal }),
+
   getPendingDocuments: (params, signal) => apiRequest("/documents/admin/pending", { params, signal }),
   verifyDocument: (id, body) => apiRequest(`/documents/${id}/verify`, { method: "PATCH", body }),
 

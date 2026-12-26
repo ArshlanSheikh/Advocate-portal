@@ -1,0 +1,276 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.headerEyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+
+.header h1 {
+  margin: 0;
+  font: 700 25px / 1.2 var(--font-serif);
+  color: var(--navy);
+}
+
+.header p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kpiGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.kpiCard {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 15px 16px;
+}
+
+.kpiLabel {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: var(--muted);
+}
+
+.kpiValue {
+  display: block;
+  margin-top: 6px;
+  font: 700 22px / 1.15 var(--font-serif);
+  color: var(--navy);
+}
+
+.kpiSub {
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.panel {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+.panelTitle {
+  margin: 0 0 14px;
+  font: 700 18px / 1.25 var(--font-serif);
+  color: var(--navy);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actionsCell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bannerOk,
+.bannerErr {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.bannerOk {
+  background: #eaf7ef;
+  border: 1px solid #8fd1a8;
+  color: #165e33;
+}
+
+.bannerErr {
+  background: #fdecec;
+  border: 1px solid #f2a2a2;
+  color: #8f1d1d;
+}
+
+.formGrid {
+  display: grid;
+  gap: 12px;
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.labelGroup {
+  display: grid;
+  gap: 4px;
+}
+
+.labelGroup label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.rolesCheckGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.roleCheckbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.previewSummary {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--navy);
+}
+
+.detailGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.infoList {
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+}
+
+.legendRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.swatchPaid,
+.swatchUnpaid,
+.swatchOverdue {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  display: inline-block;
+}
+
+.swatchPaid {
+  background: #1c7c44;
+}
+
+.swatchUnpaid {
+  background: #ffffff;
+  border: 1px solid #b5bec9;
+}
+
+.swatchOverdue {
+  background: #c62828;
+}
+
+.monthGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+  gap: 10px;
+}
+
+.monthBox {
+  border-radius: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 3px;
+}
+
+.monthPaid {
+  background: #e7f6ed;
+  border-color: #1c7c44;
+  color: #114b29;
+}
+
+.monthUnpaid {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: var(--navy);
+}
+
+.monthOverdue {
+  background: #fdecec;
+  border-color: #c62828;
+  color: #8b1a1a;
+}
+
+.monthTitle {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.monthMeta {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.blockAlert {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fdecec;
+  border: 1px solid #e57373;
+  color: #7f1d1d;
+  margin-bottom: 16px;
+  font-size: 13.5px;
+}

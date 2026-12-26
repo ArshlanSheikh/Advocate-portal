@@ -1,0 +1,120 @@
+import mongoose from "mongoose";
+import { USER_PORTAL_ROLES } from "../../users/user.model.js";
+
+export const USER_MEMBERSHIP_STATUSES = [
+  "ACTIVE",
+  "OVERDUE",
+  "COMPLETED",
+  "EXPIRED",
+  "BLOCKED",
+];
+
+const membershipSnapshotSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    applicableRole: { type: String, enum: USER_PORTAL_ROLES, required: true },
+    monthlyFee: { type: Number, required: true, min: 1 },
+    startDate: { type: Date, required: true },
+    endDate: { type: Date, required: true },
+    paymentDeadline: { type: Date, required: true },
+    totalMonths: { type: Number, required: true, min: 1 },
+    totalAmount: { type: Number, required: true, min: 1 },
+  },
+  { _id: false }
+);
+
+const userMembershipSchema = new mongoose.Schema(
+  {
+    membershipId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Membership",
+      required: true,
+      index: true,
+    },
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+    membershipSnapshot: {
+      type: membershipSnapshotSchema,
+      required: true,
+    },
+    // Amounts strictly in paise
+    totalPaid: {
+      type: Number,
+      default: 0,
+      min: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: "totalPaid must be a non-negative integer in paise",
+      },
+    },
+    remainingAmount: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: "remainingAmount must be a non-negative integer in paise",
+      },
+    },
+    paidMonths: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    unpaidMonths: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    totalMonths: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+    status: {
+      type: String,
+      enum: USER_MEMBERSHIP_STATUSES,
+      default: "ACTIVE",
+      index: true,
+    },
+    isBlocked: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    blockedAt: {
+      type: Date,
+      default: null,
+    },
+    blockedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    blockReason: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 500,
+    },
+    enrolledAt: {
+      type: Date,
+      required: true,
+      default: Date.now,
+    },
+  },
+  { timestamps: true }
+);
+
+// Prevent duplicate enrollment for the same user and membership plan
+userMembershipSchema.index({ membershipId: 1, userId: 1 }, { unique: true });
+userMembershipSchema.index({ userId: 1, status: 1 });
+userMembershipSchema.index({ status: 1, isBlocked: 1 });
+
+const UserMembership = mongoose.model("UserMembership", userMembershipSchema);
+
+export default UserMembership;

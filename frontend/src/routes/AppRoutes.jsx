@@ -33,6 +33,7 @@ import AdminLogin from "../pages/auth/AdminLogin/AdminLogin.jsx";
 const UserLayout = lazy(() => import("../layouts/UserLayout/UserLayout.jsx"));
 const UserDashboard = lazy(() => import("../pages/user/UserDashboard.jsx"));
 const UserProfile = lazy(() => import("../pages/user/UserProfile.jsx"));
+const UserMembership = lazy(() => import("../pages/user/Membership/UserMembership.jsx"));
 const UserDocuments = lazy(() => import("../pages/user/UserDocuments.jsx"));
 const UserNotifications = lazy(() => import("../pages/user/UserNotifications.jsx"));
 
@@ -40,6 +41,8 @@ const AdminLayout = lazy(() => import("../layouts/AdminLayout/AdminLayout.jsx"))
 const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboard.jsx"));
 const AdminApplications = lazy(() => import("../pages/admin/AdminApplications.jsx"));
 const AdminUsers = lazy(() => import("../pages/admin/AdminUsers.jsx"));
+const AdminMemberships = lazy(() => import("../pages/admin/Membership/AdminMemberships.jsx"));
+const AdminMembershipDetail = lazy(() => import("../pages/admin/Membership/AdminMembershipDetail.jsx"));
 const AdminCommittee = lazy(() => import("../pages/admin/AdminCommittee.jsx"));
 const AdminDirectory = lazy(() => import("../pages/admin/AdminDirectory.jsx"));
 const AdminGallery = lazy(() => import("../pages/admin/AdminGallery.jsx"));
@@ -88,6 +91,7 @@ const AppRoutes = () => {
           <Route element={<UserLayout />}>
             <Route path={PATHS.USER_DASHBOARD} element={<UserDashboard />} />
             <Route path={PATHS.USER_PROFILE} element={<UserProfile />} />
+            <Route path={PATHS.USER_MEMBERSHIP} element={<UserMembership />} />
             <Route path={PATHS.USER_DOCUMENTS} element={<UserDocuments />} />
             <Route path={PATHS.USER_NOTIFICATIONS} element={<UserNotifications />} />
           </Route>
@@ -99,6 +103,8 @@ const AppRoutes = () => {
             <Route path={PATHS.ADMIN_DASHBOARD} element={<AdminDashboard />} />
             <Route path={PATHS.ADMIN_APPLICATIONS} element={<AdminApplications />} />
             <Route path={PATHS.ADMIN_USERS} element={<AdminUsers />} />
+            <Route path={PATHS.ADMIN_MEMBERSHIPS} element={<AdminMemberships />} />
+            <Route path={PATHS.ADMIN_MEMBERSHIP_USER_DETAIL} element={<AdminMembershipDetail />} />
             <Route path={PATHS.ADMIN_COMMITTEE} element={<AdminCommittee />} />
             <Route path={PATHS.ADMIN_DIRECTORY} element={<AdminDirectory />} />
             <Route path={PATHS.ADMIN_GALLERY} element={<AdminGallery />} />

@@ -31,6 +31,7 @@ const UserLayout = () => {
         <nav className={styles.navList} onClick={() => setOpen(false)}>
           <NavLink to={PATHS.USER_DASHBOARD} className={linkClass}>Dashboard Overview</NavLink>
           <NavLink to={PATHS.USER_PROFILE} className={linkClass}>My Profile</NavLink>
+          <NavLink to={PATHS.USER_MEMBERSHIP} className={linkClass}>My Membership</NavLink>
           <NavLink to={PATHS.USER_DOCUMENTS} className={linkClass}>My Documents</NavLink>
           <NavLink to={PATHS.USER_NOTIFICATIONS} className={linkClass}>Notifications</NavLink>
         </nav>

@@ -20,12 +20,15 @@ export const PATHS = {
 
   USER_DASHBOARD: "/user/dashboard",
   USER_PROFILE: "/user/profile",
+  USER_MEMBERSHIP: "/user/membership",
   USER_DOCUMENTS: "/user/documents",
   USER_NOTIFICATIONS: "/user/notifications",
 
   ADMIN_DASHBOARD: "/admin/dashboard",
   ADMIN_USERS: "/admin/users",
   ADMIN_APPLICATIONS: "/admin/applications",
+  ADMIN_MEMBERSHIPS: "/admin/memberships",
+  ADMIN_MEMBERSHIP_USER_DETAIL: "/admin/memberships/users/:id",
   ADMIN_COMMITTEE: "/admin/committee",
   ADMIN_DIRECTORY: "/admin/directory",
   ADMIN_GALLERY: "/admin/gallery",
