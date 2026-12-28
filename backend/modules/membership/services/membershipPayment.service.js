@@ -14,7 +14,7 @@ import {
   validateRefundInstallmentReversal,
 } from "./installment.service.js";
 
-const PENDING_ORDER_LOCK_WINDOW_MS = 30 * 60 * 1000;
+const PENDING_ORDER_LOCK_WINDOW_MS = 1 * 60 * 1000;
 
 let handlerRegistered = false;
 
