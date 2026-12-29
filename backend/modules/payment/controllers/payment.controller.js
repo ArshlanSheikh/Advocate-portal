@@ -125,9 +125,9 @@ export const recordOffline = async (req, res, next) => {
   }
 };
 
-export const cancelPayment = async (req, res, next) => {
+export const resumePayment = async (req, res, next) => {
   try {
-    const payment = await paymentService.cancelPendingPayment({
+    const result = await paymentService.resumePendingPayment({
       paymentId: req.params.id,
       actorUserId: req.user.id,
       canAccessAll: hasPermission(req.user.permissions, "payment:read_all"),
@@ -135,8 +135,31 @@ export const cancelPayment = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: "Payment cancelled",
-      data: { payment },
+      message: result.alreadyCompleted
+        ? "Payment was already captured and has been finalized"
+        : "Pending payment checkout restored",
+      data: result,
+      error: null,
+    });
+  } catch (err) {
+    return handleError(res, err, next);
+  }
+};
+
+export const cancelPayment = async (req, res, next) => {
+  try {
+    const result = await paymentService.cancelPendingPayment({
+      paymentId: req.params.id,
+      actorUserId: req.user.id,
+      canAccessAll: hasPermission(req.user.permissions, "payment:read_all"),
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: result.recoveredFromGateway
+        ? "Payment was already captured at Razorpay and has been completed"
+        : "Payment cancelled",
+      data: result,
       error: null,
     });
   } catch (err) {

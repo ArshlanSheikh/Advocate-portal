@@ -39,6 +39,8 @@ const UserMembership = () => {
 
   const [monthsCount, setMonthsCount] = useState(1);
   const [initiating, setInitiating] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [sandboxCheckout, setSandboxCheckout] = useState(null);
   const [receipt, setReceipt] = useState(null);
@@ -55,7 +57,12 @@ const UserMembership = () => {
     }
   }, [activeUm?._id, activeUm?.unpaidMonths]);
 
-  const pendingPayments = payments.filter((p) => p.paymentStatus === "PENDING");
+  const nowMs = Date.now();
+  const pendingPayments = payments.filter(
+    (p) =>
+      p.paymentStatus === "PENDING" &&
+      (!p.expiresAt || new Date(p.expiresAt).getTime() > nowMs)
+  );
 
   const refreshMembershipData = () => {
     refetchList();
@@ -112,14 +119,63 @@ const UserMembership = () => {
     }
   };
 
-  const handleCancelPending = async (paymentId) => {
+  const handleResumePending = async (pendingPayment) => {
+    if (!pendingPayment?._id) return;
+    setResuming(true);
     setBanner({ type: "", text: "" });
     try {
-      await userService.cancelPendingPayment(paymentId);
-      setBanner({ type: "ok", text: "Pending payment order cancelled. You can initiate a fresh payment." });
+      const res = await userService.resumePendingPayment(pendingPayment._id);
+      if (res.alreadyCompleted) {
+        setBanner({
+          type: "ok",
+          text: "Your payment was already captured at Razorpay and your installments have been updated.",
+        });
+        refreshMembershipData();
+        return;
+      }
+
+      const resumedMonths = res.payment?.metadata?.monthsCount || monthsCount;
+      launchRazorpayCheckout({
+        order: res.order,
+        user,
+        description: `${snap.name} (${resumedMonths} month installment)`,
+        onVerify: (payload) => completeVerification({ paymentId: res.payment._id, payload }),
+        onCancel: () => {
+          setBanner({
+            type: "err",
+            text: "Checkout closed before payment completion. You can Resume or Cancel the pending order below.",
+          });
+          refreshMembershipData();
+        },
+        onSandboxFallback: (ord) => {
+          setSandboxCheckout({ payment: res.payment, order: ord, monthsCount: resumedMonths });
+        },
+      });
+    } catch (err) {
+      setBanner({ type: "err", text: err.message || "Unable to resume pending payment." });
+      refreshMembershipData();
+    } finally {
+      setResuming(false);
+    }
+  };
+
+  const handleCancelPending = async (paymentId) => {
+    setCancelling(true);
+    setBanner({ type: "", text: "" });
+    try {
+      const res = await userService.cancelPendingPayment(paymentId);
+      setBanner({
+        type: "ok",
+        text: res.recoveredFromGateway
+          ? "Payment was already captured by Razorpay and has been verified automatically."
+          : "Pending payment order cancelled. You can initiate a fresh payment.",
+      });
       refreshMembershipData();
     } catch (err) {
       setBanner({ type: "err", text: err.message || "Unable to cancel pending order." });
+      refreshMembershipData();
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -261,17 +317,29 @@ const UserMembership = () => {
 
                     {pendingPayments.length > 0 && (
                       <div className={styles.bannerWarn}>
-                        You have a pending online payment ({pendingPayments[0].paymentReference}) for{" "}
-                        <strong>{formatPaise(pendingPayments[0].amount)}</strong>. Complete it or cancel
-                        before starting a new order.{" "}
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline"
-                          style={{ marginLeft: 8 }}
-                          onClick={() => handleCancelPending(pendingPayments[0]._id)}
-                        >
-                          Cancel Pending Order
-                        </button>
+                        <div>
+                          You have a pending online payment ({pendingPayments[0].paymentReference}) for{" "}
+                          <strong>{formatPaise(pendingPayments[0].amount)}</strong>. Complete it or cancel
+                          before starting a new order.
+                        </div>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-primary"
+                            disabled={resuming || cancelling}
+                            onClick={() => handleResumePending(pendingPayments[0])}
+                          >
+                            {resuming ? "Opening Checkout..." : "Resume Payment"}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline"
+                            disabled={resuming || cancelling}
+                            onClick={() => handleCancelPending(pendingPayments[0]._id)}
+                          >
+                            {cancelling ? "Cancelling..." : "Cancel Pending Order"}
+                          </button>
+                        </div>
                       </div>
                     )}
 

@@ -87,6 +87,12 @@ const validatePayableMembership = async ({
 };
 
 export const createMembershipOnlinePayment = async ({ userMembershipId, userId, monthsCount }) => {
+  await paymentService.expireStalePendingPayments({
+    serviceType: "MEMBERSHIP",
+    serviceReferenceId: userMembershipId,
+    lockWindowMs: PENDING_ORDER_LOCK_WINDOW_MS,
+  });
+
   const { userMembership, monthsCount: validMonths, amount } = await validatePayableMembership({
     userMembershipId,
     monthsCount,
@@ -102,10 +108,13 @@ export const createMembershipOnlinePayment = async ({ userMembershipId, userId, 
     limit: 20,
   });
 
-  const lockCutoff = Date.now() - PENDING_ORDER_LOCK_WINDOW_MS;
-  const activePending = (pendingResult.payments || []).filter(
-    (p) => p.paymentMethod === "ONLINE" && new Date(p.createdAt).getTime() >= lockCutoff
-  );
+  const nowMs = Date.now();
+  const lockCutoff = nowMs - PENDING_ORDER_LOCK_WINDOW_MS;
+  const activePending = (pendingResult.payments || []).filter((p) => {
+    if (p.paymentMethod !== "ONLINE") return false;
+    if (p.expiresAt) return new Date(p.expiresAt).getTime() > nowMs;
+    return new Date(p.createdAt).getTime() >= lockCutoff;
+  });
 
   if (activePending.length > 0) {
     throw buildMembershipError(
@@ -123,6 +132,7 @@ export const createMembershipOnlinePayment = async ({ userMembershipId, userId, 
     currency: "INR",
     serviceType: "MEMBERSHIP",
     serviceReferenceId: userMembership._id.toString(),
+    expiresInMs: PENDING_ORDER_LOCK_WINDOW_MS,
     metadata: {
       membershipId: userMembership.membershipId.toString(),
       userMembershipId: userMembership._id.toString(),

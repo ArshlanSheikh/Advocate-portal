@@ -70,6 +70,48 @@ export const createOrder = async ({ amount, currency = "INR", receipt, notes = {
   };
 };
 
+export const fetchOrderPayments = async (providerOrderId) => {
+  if (!providerOrderId || String(providerOrderId).startsWith("order_sbx_") || !isLiveRazorpayConfigured()) {
+    return [];
+  }
+  const client = createClient();
+  const res = await client.orders.fetchPayments(String(providerOrderId));
+  return Array.isArray(res?.items) ? res.items : [];
+};
+
+export const getCheckoutConfigForOrder = (payment) => {
+  const { keyId } = getRazorpayConfig();
+  const orderId = payment?.providerOrderId;
+  const isRealOrder = Boolean(orderId) && !String(orderId).startsWith("order_sbx_") && isLiveRazorpayConfigured();
+
+  if (isRealOrder) {
+    return {
+      provider: "RAZORPAY",
+      providerOrderId: orderId,
+      amount: payment.amount,
+      currency: payment.currency || "INR",
+      keyId,
+      mode: "razorpay",
+      sandboxHelper: null,
+    };
+  }
+
+  const demoPaymentId = `pay_sbx_${crypto.randomBytes(5).toString("hex")}`;
+  return {
+    provider: "RAZORPAY",
+    providerOrderId: orderId,
+    amount: payment.amount,
+    currency: payment.currency || "INR",
+    keyId,
+    mode: "sandbox",
+    sandboxHelper: {
+      providerOrderId: orderId,
+      providerPaymentId: demoPaymentId,
+      providerSignature: computeSignatureForTest(orderId, demoPaymentId),
+    },
+  };
+};
+
 export const verifyPaymentSignature = ({ orderId, paymentId, signature }) => {
   if (!orderId || !paymentId || !signature) return false;
   const { keySecret } = getRazorpayConfig();

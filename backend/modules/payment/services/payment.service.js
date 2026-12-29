@@ -75,6 +75,8 @@ const createPaymentUserAlert = async (payment) => {
   }
 };
 
+export const DEFAULT_ONLINE_ORDER_EXPIRY_MS = 15 * 60 * 1000;
+
 export const createOnlinePayment = async ({
   userId,
   amount,
@@ -84,6 +86,7 @@ export const createOnlinePayment = async ({
   metadata = {},
   remarks = "",
   recordedBy = null,
+  expiresInMs = DEFAULT_ONLINE_ORDER_EXPIRY_MS,
 }) => {
   if (!isValidObjectId(userId)) {
     throw buildPaymentError(400, "Valid userId is required", ["userId"]);
@@ -110,6 +113,9 @@ export const createOnlinePayment = async ({
     },
   });
 
+  const resolvedExpiryMs = Math.max(5000, Number(expiresInMs) || DEFAULT_ONLINE_ORDER_EXPIRY_MS);
+  const expiresAt = new Date(Date.now() + resolvedExpiryMs);
+
   const payment = await Payment.create({
     paymentReference,
     userId,
@@ -124,6 +130,7 @@ export const createOnlinePayment = async ({
     remarks: String(remarks || "").trim(),
     metadata: metadata && typeof metadata === "object" ? metadata : {},
     recordedBy: recordedBy || userId,
+    expiresAt,
     callbackStatus: getServiceHandler(normalizedService) ? "PENDING" : "NOT_APPLICABLE",
   });
 
@@ -138,6 +145,110 @@ export const createOnlinePayment = async ({
       mode: gatewayOrder.mode,
       sandboxHelper: gatewayOrder.sandboxHelper,
     },
+  };
+};
+
+const finalizeOnlineSuccess = async ({
+  payment,
+  providerPaymentId,
+  providerSignature = null,
+  receivedAt = new Date(),
+  allowedStatuses = ["PENDING", "FAILED"],
+  webhookFingerprint = null,
+}) => {
+  const duplicateClaim = await Payment.findOne({
+    providerPaymentId,
+    _id: { $ne: payment._id },
+  }).lean();
+  if (duplicateClaim) {
+    throw buildPaymentError(
+      409,
+      "This providerPaymentId is already claimed by another payment",
+      "DUPLICATE_PROVIDER_PAYMENT"
+    );
+  }
+
+  const receiptNumber = payment.receiptNumber || (await generateUniqueFieldCode(Payment, "receiptNumber", "REC"));
+  const updateOps = {
+    $set: {
+      paymentStatus: "SUCCESS",
+      providerPaymentId,
+      ...(providerSignature ? { providerSignature } : {}),
+      transactionReference: payment.transactionReference || providerPaymentId,
+      receiptNumber,
+      receivedAt,
+      callbackStatus: getServiceHandler(payment.serviceType) ? "PENDING" : "NOT_APPLICABLE",
+    },
+  };
+  if (webhookFingerprint) {
+    updateOps.$addToSet = { webhookEvents: webhookFingerprint };
+  }
+
+  const updated = await Payment.findOneAndUpdate(
+    { _id: payment._id, paymentStatus: { $in: allowedStatuses } },
+    updateOps,
+    { new: true }
+  );
+
+  if (!updated) {
+    const latest = await Payment.findById(payment._id);
+    return {
+      payment: latest,
+      alreadyProcessed: true,
+      callbackDelivered: latest?.callbackStatus !== "FAILED",
+    };
+  }
+
+  const callbackOutcome = await dispatchServiceNotification(updated);
+  await createPaymentUserAlert(updated);
+
+  return {
+    payment: updated,
+    alreadyProcessed: false,
+    callbackDelivered: callbackOutcome.delivered,
+    handlerResult: callbackOutcome.handlerResult,
+    callbackError: callbackOutcome.callbackError || null,
+  };
+};
+
+/**
+ * Checks Razorpay order payments before cancelling/expiring/resuming a PENDING order so
+ * a payment captured at the gateway is never dropped or falsely cancelled.
+ */
+export const reconcilePendingPaymentWithGateway = async (
+  payment,
+  fetchGatewayPayments = razorpayService.fetchOrderPayments
+) => {
+  if (
+    !payment ||
+    payment.paymentMethod !== "ONLINE" ||
+    payment.paymentProvider !== "RAZORPAY" ||
+    !payment.providerOrderId ||
+    !["PENDING", "FAILED", "CANCELLED"].includes(payment.paymentStatus)
+  ) {
+    return { reconciledAsSuccess: false, payment };
+  }
+
+  const gatewayPayments = await fetchGatewayPayments(payment.providerOrderId);
+  const captured = (Array.isArray(gatewayPayments) ? gatewayPayments : []).find(
+    (gp) => String(gp?.status || "").toLowerCase() === "captured"
+  );
+
+  if (!captured?.id) {
+    return { reconciledAsSuccess: false, payment };
+  }
+
+  const finalized = await finalizeOnlineSuccess({
+    payment,
+    providerPaymentId: captured.id,
+    receivedAt: captured.created_at ? new Date(captured.created_at * 1000) : new Date(),
+    allowedStatuses: ["PENDING", "FAILED", "CANCELLED"],
+  });
+
+  return {
+    reconciledAsSuccess: true,
+    payment: finalized.payment,
+    callbackDelivered: finalized.callbackDelivered,
   };
 };
 
@@ -201,52 +312,15 @@ export const verifyOnlinePayment = async ({
     throw buildPaymentError(400, "Razorpay payment signature verification failed", "INVALID_SIGNATURE");
   }
 
-  const duplicateClaim = await Payment.findOne({
+  const finalized = await finalizeOnlineSuccess({
+    payment,
     providerPaymentId,
-    _id: { $ne: payment._id },
-  }).lean();
-  if (duplicateClaim) {
-    throw buildPaymentError(409, "This providerPaymentId is already claimed by another payment", "DUPLICATE_PROVIDER_PAYMENT");
-  }
+    providerSignature,
+    receivedAt: new Date(),
+    allowedStatuses: ["PENDING", "FAILED"],
+  });
 
-  const receiptNumber = await generateUniqueFieldCode(Payment, "receiptNumber", "REC");
-
-  // Atomic transition guard prevents race conditions between client verify & webhook
-  const updated = await Payment.findOneAndUpdate(
-    { _id: payment._id, paymentStatus: { $in: ["PENDING", "FAILED"] } },
-    {
-      $set: {
-        paymentStatus: "SUCCESS",
-        providerPaymentId,
-        providerSignature,
-        transactionReference: providerPaymentId,
-        receiptNumber,
-        receivedAt: new Date(),
-        callbackStatus: getServiceHandler(payment.serviceType) ? "PENDING" : "NOT_APPLICABLE",
-      },
-    },
-    { new: true }
-  );
-
-  if (!updated) {
-    const latest = await Payment.findById(payment._id);
-    return {
-      payment: latest,
-      alreadyProcessed: true,
-      callbackDelivered: latest?.callbackStatus !== "FAILED",
-    };
-  }
-
-  const callbackOutcome = await dispatchServiceNotification(updated);
-  await createPaymentUserAlert(updated);
-
-  return {
-    payment: updated,
-    alreadyProcessed: false,
-    callbackDelivered: callbackOutcome.delivered,
-    handlerResult: callbackOutcome.handlerResult,
-    callbackError: callbackOutcome.callbackError || null,
-  };
+  return finalized;
 };
 
 export const handleRazorpayWebhook = async ({ rawBody, signature, payload }) => {
@@ -298,36 +372,19 @@ export const handleRazorpayWebhook = async ({ rawBody, signature, payload }) => 
       return { processed: true, idempotentSkip: true, payment };
     }
 
-    const receiptNumber = payment.receiptNumber || (await generateUniqueFieldCode(Payment, "receiptNumber", "REC"));
-    const updated = await Payment.findOneAndUpdate(
-      { _id: payment._id, paymentStatus: { $in: ["PENDING", "FAILED"] } },
-      {
-        $set: {
-          paymentStatus: "SUCCESS",
-          providerPaymentId: gatewayPaymentId,
-          transactionReference: payment.transactionReference || gatewayPaymentId,
-          receiptNumber,
-          receivedAt: paymentEntity?.created_at ? new Date(paymentEntity.created_at * 1000) : new Date(),
-          callbackStatus: getServiceHandler(payment.serviceType) ? "PENDING" : "NOT_APPLICABLE",
-        },
-        $addToSet: { webhookEvents: eventFingerprint },
-      },
-      { new: true }
-    );
-
-    if (!updated) {
-      const latest = await Payment.findById(payment._id);
-      return { processed: true, idempotentSkip: true, payment: latest };
-    }
-
-    const callbackOutcome = await dispatchServiceNotification(updated);
-    await createPaymentUserAlert(updated);
+    const finalized = await finalizeOnlineSuccess({
+      payment,
+      providerPaymentId: gatewayPaymentId,
+      receivedAt: paymentEntity?.created_at ? new Date(paymentEntity.created_at * 1000) : new Date(),
+      allowedStatuses: ["PENDING", "FAILED", "CANCELLED"],
+      webhookFingerprint: eventFingerprint,
+    });
 
     return {
       processed: true,
-      idempotentSkip: false,
-      payment: updated,
-      callbackDelivered: callbackOutcome.delivered,
+      idempotentSkip: finalized.alreadyProcessed,
+      payment: finalized.payment,
+      callbackDelivered: finalized.callbackDelivered,
     };
   }
 
@@ -432,7 +489,92 @@ export const recordOfflinePayment = async ({
   };
 };
 
-export const cancelPendingPayment = async ({ paymentId, actorUserId, canAccessAll = false }) => {
+export const resumePendingPayment = async ({
+  paymentId,
+  actorUserId,
+  canAccessAll = false,
+  fetchGatewayPayments = razorpayService.fetchOrderPayments,
+}) => {
+  if (!isValidObjectId(paymentId)) {
+    throw buildPaymentError(400, "Invalid payment ID", ["paymentId"]);
+  }
+
+  const payment = await Payment.findById(paymentId);
+  if (!payment) {
+    throw buildPaymentError(404, "Payment record not found", "PAYMENT_NOT_FOUND");
+  }
+  if (!canAccessAll && payment.userId.toString() !== String(actorUserId)) {
+    throw buildPaymentError(403, "Not authorized to resume this payment", "FORBIDDEN");
+  }
+  if (payment.paymentMethod !== "ONLINE" || payment.paymentProvider !== "RAZORPAY") {
+    throw buildPaymentError(400, "Only online Razorpay payments can be resumed", "INVALID_PROVIDER");
+  }
+
+  if (["SUCCESS", "PARTIALLY_REFUNDED", "REFUNDED"].includes(payment.paymentStatus)) {
+    return {
+      alreadyCompleted: true,
+      recoveredFromGateway: false,
+      payment,
+      order: null,
+      callbackDelivered: payment.callbackStatus !== "FAILED",
+    };
+  }
+
+  const rec = await reconcilePendingPaymentWithGateway(payment, fetchGatewayPayments);
+  if (rec.reconciledAsSuccess) {
+    return {
+      alreadyCompleted: true,
+      recoveredFromGateway: true,
+      payment: rec.payment,
+      order: null,
+      callbackDelivered: rec.callbackDelivered,
+    };
+  }
+
+  if (
+    payment.paymentStatus === "PENDING" &&
+    payment.expiresAt &&
+    new Date(payment.expiresAt).getTime() <= Date.now()
+  ) {
+    await Payment.updateOne(
+      { _id: payment._id, paymentStatus: "PENDING" },
+      {
+        $set: {
+          paymentStatus: "FAILED",
+          remarks: payment.remarks ? `${payment.remarks} (Expired)` : "Online payment session expired",
+        },
+      }
+    );
+    throw buildPaymentError(
+      409,
+      "Pending payment session has expired. Please start a fresh payment order.",
+      "ORDER_EXPIRED"
+    );
+  }
+
+  if (payment.paymentStatus !== "PENDING") {
+    throw buildPaymentError(
+      409,
+      `Cannot resume payment with status ${payment.paymentStatus}`,
+      "INVALID_STATUS_TRANSITION"
+    );
+  }
+
+  return {
+    alreadyCompleted: false,
+    recoveredFromGateway: false,
+    payment,
+    order: razorpayService.getCheckoutConfigForOrder(payment),
+    callbackDelivered: false,
+  };
+};
+
+export const cancelPendingPayment = async ({
+  paymentId,
+  actorUserId,
+  canAccessAll = false,
+  fetchGatewayPayments = razorpayService.fetchOrderPayments,
+}) => {
   if (!isValidObjectId(paymentId)) {
     throw buildPaymentError(400, "Invalid payment ID", ["paymentId"]);
   }
@@ -445,13 +587,75 @@ export const cancelPendingPayment = async ({ paymentId, actorUserId, canAccessAl
     throw buildPaymentError(403, "Not authorized to cancel this payment", "FORBIDDEN");
   }
 
+  const rec = await reconcilePendingPaymentWithGateway(existing, fetchGatewayPayments);
+  if (rec.reconciledAsSuccess) {
+    return {
+      payment: rec.payment,
+      cancelled: false,
+      recoveredFromGateway: true,
+      callbackDelivered: rec.callbackDelivered,
+    };
+  }
+
   if (!canTransitionStatus(existing.paymentStatus, "CANCELLED")) {
     throw buildPaymentError(409, `Cannot cancel payment with status ${existing.paymentStatus}`, "INVALID_STATUS_TRANSITION");
   }
 
   existing.paymentStatus = "CANCELLED";
   await existing.save();
-  return existing;
+  return {
+    payment: existing,
+    cancelled: true,
+    recoveredFromGateway: false,
+    callbackDelivered: false,
+  };
+};
+
+export const expireStalePendingPayments = async ({
+  serviceType,
+  serviceReferenceId = null,
+  lockWindowMs = DEFAULT_ONLINE_ORDER_EXPIRY_MS,
+  fetchGatewayPayments = razorpayService.fetchOrderPayments,
+}) => {
+  const filter = {
+    serviceType: String(serviceType || "").trim().toUpperCase(),
+    paymentMethod: "ONLINE",
+    paymentStatus: "PENDING",
+  };
+  if (serviceReferenceId) filter.serviceReferenceId = String(serviceReferenceId);
+
+  const pendingList = await Payment.find(filter);
+  const nowMs = Date.now();
+  const expired = [];
+  const recovered = [];
+
+  for (const p of pendingList) {
+    const expiryMs = p.expiresAt
+      ? new Date(p.expiresAt).getTime()
+      : new Date(p.createdAt).getTime() + lockWindowMs;
+
+    if (expiryMs > nowMs) continue;
+
+    const rec = await reconcilePendingPaymentWithGateway(p, fetchGatewayPayments);
+    if (rec.reconciledAsSuccess) {
+      recovered.push(rec.payment);
+      continue;
+    }
+
+    const updated = await Payment.findOneAndUpdate(
+      { _id: p._id, paymentStatus: "PENDING" },
+      {
+        $set: {
+          paymentStatus: "FAILED",
+          remarks: p.remarks ? `${p.remarks} (Expired)` : "Online payment session expired",
+        },
+      },
+      { new: true }
+    );
+    if (updated) expired.push(updated);
+  }
+
+  return { expired, recovered };
 };
 
 export const retryServiceCallback = async ({ paymentId, actorId, actorRole = "ADMIN", ipAddress = "" }) => {

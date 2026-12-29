@@ -109,6 +109,11 @@ const paymentSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    expiresAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
     remarks: {
       type: String,
       default: "",
@@ -159,6 +164,7 @@ paymentSchema.index(
 
 paymentSchema.index({ userId: 1, createdAt: -1 });
 paymentSchema.index({ serviceType: 1, serviceReferenceId: 1, paymentStatus: 1 });
+paymentSchema.index({ serviceType: 1, serviceReferenceId: 1, paymentStatus: 1, expiresAt: 1 });
 paymentSchema.index({ paymentStatus: 1, createdAt: -1 });
 paymentSchema.index({ paymentMethod: 1, receivedAt: -1 });
 

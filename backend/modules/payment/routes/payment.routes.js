@@ -9,6 +9,7 @@ import {
   getPaymentRefunds,
   getPayments,
   recordOffline,
+  resumePayment,
   retryCallback,
   verifyOnline,
   webhookHandler,
@@ -41,6 +42,7 @@ router.get("/admin/refunds", authenticate, requirePermission("payment:read_all")
 
 // Parameterized payment resource routes
 router.get("/:id", authenticate, getPayment);
+router.post("/:id/resume", authenticate, requirePermission("payment:create_own"), paymentActionLimiter, resumePayment);
 router.post("/:id/cancel", authenticate, requirePermission("payment:create_own"), cancelPayment);
 router.get("/:id/refunds", authenticate, getPaymentRefunds);
 router.post("/:id/refunds", authenticate, requirePermission("payment:refund"), validateInitiateRefund, createRefund);

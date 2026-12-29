@@ -208,6 +208,10 @@ export const getMyMembershipDetail = async ({ userMembershipId, userId }) => {
     throw buildMembershipError(403, "You are not authorized to view this membership", "FORBIDDEN");
   }
 
+  await paymentService.expireStalePendingPayments({
+    serviceType: "MEMBERSHIP",
+    serviceReferenceId: um._id.toString(),
+  });
   await syncUserMembershipSummary({ userMembershipId: um._id });
 
   const [refreshed, paymentsData] = await Promise.all([

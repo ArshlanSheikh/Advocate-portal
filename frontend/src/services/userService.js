@@ -14,6 +14,7 @@ export const userService = {
   initiateMembershipOrder: (id, body) => apiRequest(`/memberships/${id}/pay`, { method: "POST", body }),
 
   verifyOnlinePayment: (body) => apiRequest("/payments/verify", { method: "POST", body }),
+  resumePendingPayment: (paymentId) => apiRequest(`/payments/${paymentId}/resume`, { method: "POST" }),
   cancelPendingPayment: (paymentId) => apiRequest(`/payments/${paymentId}/cancel`, { method: "POST" }),
   getPaymentById: (paymentId, signal) => apiRequest(`/payments/${paymentId}`, { signal }),
 

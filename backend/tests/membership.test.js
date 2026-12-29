@@ -373,12 +373,27 @@ describe("Independent Membership Module Suite", () => {
       .send({ monthsCount: 1 });
     assert.equal(concurrentRes.status, 409);
 
+    // Other user cannot resume Advocate 1's pending order; owner can resume same order cleanly
+    const idorResume = await request(app)
+      .post(`/api/v1/payments/${payment._id}/resume`)
+      .set("Authorization", `Bearer ${advocate2Token}`);
+    assert.equal(idorResume.status, 403);
+
+    const ownerResume = await request(app)
+      .post(`/api/v1/payments/${payment._id}/resume`)
+      .set("Authorization", `Bearer ${advocate1Token}`);
+    assert.equal(ownerResume.status, 200);
+    assert.equal(ownerResume.body.data.alreadyCompleted, false);
+    assert.equal(ownerResume.body.data.order.providerOrderId, order.providerOrderId);
+    assert.ok(ownerResume.body.data.order.sandboxHelper?.providerSignature);
+
     // Cancel pending order -> releases lock -> re-create new order cleanly
     const cancelRes = await request(app)
       .post(`/api/v1/payments/${payment._id}/cancel`)
       .set("Authorization", `Bearer ${advocate1Token}`)
       .send({ reason: "User closed checkout" });
     assert.equal(cancelRes.status, 200);
+    assert.equal(cancelRes.body.data.cancelled, true);
 
     const retryOrderRes = await request(app)
       .post(`/api/v1/memberships/${adv1EnrollmentId}/pay`)
@@ -675,5 +690,117 @@ describe("Independent Membership Module Suite", () => {
     assert.equal(completedUm.status, "COMPLETED");
     assert.equal(completedUm.unpaidMonths, 0);
     assert.equal(completedUm.remainingAmount, 0);
+  });
+
+  it("Resumes pending payments, expires stale pending orders, and recovers captured gateway payments on cancel and late webhook", async () => {
+    defaultRateLimitStore.clear();
+
+    // 1. Stale expired pending order auto-transitions to FAILED on membership detail read and allows fresh order
+    const staleOrderRes = await request(app)
+      .post(`/api/v1/memberships/${adv2EnrollmentId}/pay`)
+      .set("Authorization", `Bearer ${advocate2Token}`)
+      .send({ monthsCount: 1 });
+    assert.equal(staleOrderRes.status, 201);
+    const stalePayId = staleOrderRes.body.data.payment._id;
+
+    await Payment.updateOne(
+      { _id: stalePayId },
+      { $set: { expiresAt: new Date(Date.now() - 10_000) } }
+    );
+
+    const detailAfterExpiry = await request(app)
+      .get(`/api/v1/memberships/me/${adv2EnrollmentId}`)
+      .set("Authorization", `Bearer ${advocate2Token}`);
+    assert.equal(detailAfterExpiry.status, 200);
+    const staleDoc = await Payment.findById(stalePayId).lean();
+    assert.equal(staleDoc.paymentStatus, "FAILED");
+
+    // Resume of expired order is rejected cleanly with 409
+    const freshAfterExpiryRes = await request(app)
+      .post(`/api/v1/memberships/${adv2EnrollmentId}/pay`)
+      .set("Authorization", `Bearer ${advocate2Token}`)
+      .send({ monthsCount: 1 });
+    assert.equal(freshAfterExpiryRes.status, 201);
+    const activePendingPay = freshAfterExpiryRes.body.data.payment;
+
+    // 2. Resuming active order + completing verification via returned sandboxHelper allocates month
+    const resumeRes = await request(app)
+      .post(`/api/v1/payments/${activePendingPay._id}/resume`)
+      .set("Authorization", `Bearer ${advocate2Token}`);
+    assert.equal(resumeRes.status, 200);
+    const helper = resumeRes.body.data.order.sandboxHelper;
+
+    const verifyResumed = await request(app)
+      .post("/api/v1/payments/verify")
+      .set("Authorization", `Bearer ${advocate2Token}`)
+      .send({
+        paymentId: activePendingPay._id,
+        providerOrderId: helper.providerOrderId,
+        providerPaymentId: helper.providerPaymentId,
+        providerSignature: helper.providerSignature,
+      });
+    assert.equal(verifyResumed.status, 200);
+    assert.equal(verifyResumed.body.data.callbackDelivered, true);
+
+    let adv2Um = await UserMembership.findById(adv2EnrollmentId);
+    assert.equal(adv2Um.paidMonths, 2); // month 1 (previous test) + month 2
+
+    // 3. Cancel guard: if gateway already captured payment, cancel recovers SUCCESS instead of cancelling
+    const capturedOrderRes = await request(app)
+      .post(`/api/v1/memberships/${adv2EnrollmentId}/pay`)
+      .set("Authorization", `Bearer ${advocate2Token}`)
+      .send({ monthsCount: 1 });
+    assert.equal(capturedOrderRes.status, 201);
+    const capturedPay = capturedOrderRes.body.data.payment;
+
+    const cancelCapturedOutcome = await paymentService.cancelPendingPayment({
+      paymentId: capturedPay._id,
+      actorUserId: advocate2Id,
+      fetchGatewayPayments: async () => [{ id: "pay_live_recovered_01", status: "captured" }],
+    });
+    assert.equal(cancelCapturedOutcome.cancelled, false);
+    assert.equal(cancelCapturedOutcome.recoveredFromGateway, true);
+    assert.equal(cancelCapturedOutcome.payment.paymentStatus, "SUCCESS");
+
+    adv2Um = await UserMembership.findById(adv2EnrollmentId);
+    assert.equal(adv2Um.paidMonths, 3);
+
+    // 4. Late webhook after premature CANCELLED still recovers payment & allocates month
+    const racedOrderRes = await request(app)
+      .post(`/api/v1/memberships/${adv2EnrollmentId}/pay`)
+      .set("Authorization", `Bearer ${advocate2Token}`)
+      .send({ monthsCount: 1 });
+    assert.equal(racedOrderRes.status, 201);
+    const racedPay = racedOrderRes.body.data.payment;
+    const racedOrder = racedOrderRes.body.data.order;
+
+    await request(app)
+      .post(`/api/v1/payments/${racedPay._id}/cancel`)
+      .set("Authorization", `Bearer ${advocate2Token}`);
+
+    const webhookPayload = {
+      event: "payment.captured",
+      payload: {
+        payment: {
+          entity: {
+            id: "pay_wh_late_cancel_01",
+            order_id: racedOrder.providerOrderId,
+            amount: racedPay.amount,
+          },
+        },
+      },
+    };
+    const { rawBody, signature } = signWebhookBody(webhookPayload);
+    const lateWebhookRes = await request(app)
+      .post("/api/v1/payments/webhook")
+      .set("x-razorpay-signature", signature)
+      .set("Content-Type", "application/json")
+      .send(rawBody);
+    assert.equal(lateWebhookRes.status, 200);
+    assert.equal(lateWebhookRes.body.data.payment.paymentStatus, "SUCCESS");
+    assert.equal(lateWebhookRes.body.data.callbackDelivered, true);
+
+    adv2Um = await UserMembership.findById(adv2EnrollmentId);
+    assert.equal(adv2Um.paidMonths, 4);
   });
 });
