@@ -43,6 +43,8 @@ const AdminApplications = lazy(() => import("../pages/admin/AdminApplications.js
 const AdminUsers = lazy(() => import("../pages/admin/AdminUsers.jsx"));
 const AdminMemberships = lazy(() => import("../pages/admin/Membership/AdminMemberships.jsx"));
 const AdminMembershipDetail = lazy(() => import("../pages/admin/Membership/AdminMembershipDetail.jsx"));
+const PaymentDashboard = lazy(() => import("../features/payments/pages/PaymentDashboard.jsx"));
+const PaymentDetails = lazy(() => import("../features/payments/components/PaymentDetails.jsx"));
 const AdminCommittee = lazy(() => import("../pages/admin/AdminCommittee.jsx"));
 const AdminDirectory = lazy(() => import("../pages/admin/AdminDirectory.jsx"));
 const AdminGallery = lazy(() => import("../pages/admin/AdminGallery.jsx"));
@@ -105,6 +107,8 @@ const AppRoutes = () => {
             <Route path={PATHS.ADMIN_USERS} element={<AdminUsers />} />
             <Route path={PATHS.ADMIN_MEMBERSHIPS} element={<AdminMemberships />} />
             <Route path={PATHS.ADMIN_MEMBERSHIP_USER_DETAIL} element={<AdminMembershipDetail />} />
+            <Route path={PATHS.ADMIN_PAYMENTS} element={<PaymentDashboard />} />
+            <Route path={PATHS.ADMIN_PAYMENT_DETAIL} element={<PaymentDetails />} />
             <Route path={PATHS.ADMIN_COMMITTEE} element={<AdminCommittee />} />
             <Route path={PATHS.ADMIN_DIRECTORY} element={<AdminDirectory />} />
             <Route path={PATHS.ADMIN_GALLERY} element={<AdminGallery />} />

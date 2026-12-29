@@ -29,6 +29,8 @@ export const PATHS = {
   ADMIN_APPLICATIONS: "/admin/applications",
   ADMIN_MEMBERSHIPS: "/admin/memberships",
   ADMIN_MEMBERSHIP_USER_DETAIL: "/admin/memberships/users/:id",
+  ADMIN_PAYMENTS: "/admin/payments",
+  ADMIN_PAYMENT_DETAIL: "/admin/payments/:id",
   ADMIN_COMMITTEE: "/admin/committee",
   ADMIN_DIRECTORY: "/admin/directory",
   ADMIN_GALLERY: "/admin/gallery",
