@@ -9,6 +9,8 @@ export const USER_MEMBERSHIP_STATUSES = [
   "BLOCKED",
 ];
 
+export const INSTALLMENT_STATUSES = ["UNPAID", "PAID", "OVERDUE"];
+
 const membershipSnapshotSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -22,6 +24,54 @@ const membershipSnapshotSchema = new mongoose.Schema(
   },
   { _id: false }
 );
+
+const installmentItemSchema = new mongoose.Schema({
+  month: {
+    type: Number,
+    required: true,
+    min: 1,
+    max: 12,
+    validate: {
+      validator: Number.isInteger,
+      message: "month must be an integer 1..12",
+    },
+  },
+  year: {
+    type: Number,
+    required: true,
+    min: 2000,
+    max: 2100,
+    validate: {
+      validator: Number.isInteger,
+      message: "year must be a 4-digit integer",
+    },
+  },
+  // Monthly fee snapshot in paise
+  amount: {
+    type: Number,
+    required: true,
+    min: 1,
+    validate: {
+      validator: Number.isInteger,
+      message: "Installment amount must be a positive integer in paise",
+    },
+  },
+  status: {
+    type: String,
+    enum: INSTALLMENT_STATUSES,
+    default: "UNPAID",
+  },
+  // References central Payment._id (ObjectId) when PAID
+  paymentId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Payment",
+    default: null,
+  },
+  paidAt: {
+    type: Date,
+    default: null,
+  },
+});
 
 const userMembershipSchema = new mongoose.Schema(
   {
@@ -40,6 +90,11 @@ const userMembershipSchema = new mongoose.Schema(
     membershipSnapshot: {
       type: membershipSnapshotSchema,
       required: true,
+    },
+    // Pre-populated calendar-month installments embedded inside UserMembership
+    installments: {
+      type: [installmentItemSchema],
+      default: [],
     },
     // Amounts strictly in paise
     totalPaid: {
@@ -114,6 +169,7 @@ const userMembershipSchema = new mongoose.Schema(
 userMembershipSchema.index({ membershipId: 1, userId: 1 }, { unique: true });
 userMembershipSchema.index({ userId: 1, status: 1 });
 userMembershipSchema.index({ status: 1, isBlocked: 1 });
+userMembershipSchema.index({ "installments.paymentId": 1 });
 
 const UserMembership = mongoose.model("UserMembership", userMembershipSchema);
 

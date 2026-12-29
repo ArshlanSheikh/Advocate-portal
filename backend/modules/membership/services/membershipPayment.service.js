@@ -1,6 +1,5 @@
 import { paymentService } from "../../payment/index.js";
 import UserMembership from "../models/userMembership.model.js";
-import MembershipInstallment from "../models/membershipInstallment.model.js";
 import { AuditLog } from "../../users/admin/admin.model.js";
 import {
   assertPositiveIntegerMonths,
@@ -9,6 +8,7 @@ import {
 } from "../utils/membership.helper.js";
 import {
   allocatePaymentToInstallments,
+  getNextUnpaidInstallmentSlots,
   revertInstallmentsForRefund,
   syncUserMembershipSummary,
   validateRefundInstallmentReversal,
@@ -115,14 +115,7 @@ export const createMembershipOnlinePayment = async ({ userMembershipId, userId, 
     );
   }
 
-  const previewSlots = await MembershipInstallment.find({
-    userMembershipId: userMembership._id,
-    status: { $in: ["UNPAID", "OVERDUE"] },
-  })
-    .sort({ year: 1, month: 1 })
-    .limit(validMonths)
-    .select("month year")
-    .lean();
+  const previewSlots = getNextUnpaidInstallmentSlots(userMembership, validMonths);
 
   const { payment, order } = await paymentService.createOnlinePayment({
     userId,
@@ -166,14 +159,7 @@ export const recordMembershipOfflinePayment = async ({
     requireOwnership: false,
   });
 
-  const previewSlots = await MembershipInstallment.find({
-    userMembershipId: userMembership._id,
-    status: { $in: ["UNPAID", "OVERDUE"] },
-  })
-    .sort({ year: 1, month: 1 })
-    .limit(validMonths)
-    .select("month year")
-    .lean();
+  const previewSlots = getNextUnpaidInstallmentSlots(userMembership, validMonths);
 
   const result = await paymentService.recordOfflinePayment({
     userId: userMembership.userId,

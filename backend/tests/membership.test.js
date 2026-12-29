@@ -20,7 +20,6 @@ import { Payment, paymentService } from "../modules/payment/index.js";
 import {
   Membership,
   UserMembership,
-  MembershipInstallment,
   installmentService,
   membershipPaymentService,
 } from "../modules/membership/index.js";
@@ -402,20 +401,17 @@ describe("Independent Membership Module Suite", () => {
     assert.equal(verifyRes.status, 200);
     assert.equal(verifyRes.body.data.callbackDelivered, true);
 
-    // Check Jan & Feb 2028 are PAID, Mar 2028 is UNPAID
-    const installments = await MembershipInstallment.find({ userMembershipId: adv1EnrollmentId })
-      .sort({ year: 1, month: 1 })
-      .lean();
-    assert.equal(installments[0].status, "PAID"); // 2028-01
-    assert.equal(installments[1].status, "PAID"); // 2028-02
-    assert.equal(installments[2].status, "UNPAID"); // 2028-03
-    assert.equal(installments[0].paymentId.toString(), retryPayment._id.toString());
-
+    // Check embedded pre-populated installments on UserMembership: Jan & Feb 2028 PAID, Mar 2028 UNPAID
     const um = await UserMembership.findById(adv1EnrollmentId);
     assert.equal(um.totalPaid, 100000);
     assert.equal(um.remainingAmount, 450000);
     assert.equal(um.paidMonths, 2);
     assert.equal(um.unpaidMonths, 9);
+    assert.equal(um.installments.length, 11);
+    assert.equal(um.installments[0].status, "PAID"); // 2028-01
+    assert.equal(um.installments[1].status, "PAID"); // 2028-02
+    assert.equal(um.installments[2].status, "UNPAID"); // 2028-03
+    assert.equal(um.installments[0].paymentId.toString(), retryPayment._id.toString());
 
     // Duplicate webhook must NOT double-allocate installments
     const webhookPayload = {
@@ -555,15 +551,12 @@ describe("Independent Membership Module Suite", () => {
     assert.equal(partialRefundRes.status, 201);
     assert.equal(partialRefundRes.body.data.payment.paymentStatus, "PARTIALLY_REFUNDED");
 
-    const marApr = await MembershipInstallment.find({
-      userMembershipId: adv1EnrollmentId,
-      year: 2028,
-      month: { $in: [3, 4] },
-    })
-      .sort({ month: 1 })
-      .lean();
-    assert.equal(marApr[0].status, "PAID"); // Mar stays PAID
-    assert.equal(marApr[1].status, "UNPAID"); // Apr reverted
+    const umAfterPartial = await UserMembership.findById(adv1EnrollmentId).lean();
+    const marAfterPartial = umAfterPartial.installments.find((i) => i.year === 2028 && i.month === 3);
+    const aprAfterPartial = umAfterPartial.installments.find((i) => i.year === 2028 && i.month === 4);
+    assert.equal(marAfterPartial.status, "PAID"); // Mar stays PAID
+    assert.equal(aprAfterPartial.status, "UNPAID"); // Apr reverted
+    assert.equal(aprAfterPartial.paymentId, null);
 
     // Refund remaining 50000 -> reverts Mar 2028 and marks Payment REFUNDED
     const fullRefundRes = await request(app)
@@ -582,6 +575,10 @@ describe("Independent Membership Module Suite", () => {
     um = await UserMembership.findById(adv1EnrollmentId);
     assert.equal(um.paidMonths, 3); // Jan, Feb, May remain
     assert.equal(um.totalPaid, 150000);
+    assert.deepEqual(
+      um.installments.filter((i) => i.status === "PAID").map((i) => i.month),
+      [1, 2, 5]
+    );
   });
 
   it("Detects overdue calendar months via syncAllOverdueStatuses, deactivates plans cleanly, and enforces block/unblock", async () => {
@@ -658,6 +655,14 @@ describe("Independent Membership Module Suite", () => {
       userId: advocate1Id,
     });
     assert.equal(pastUm.status, "OVERDUE");
+    assert.equal(pastUm.installments.filter((i) => i.status === "OVERDUE").length, 2);
+    assert.equal(await installmentService.hasUserOverdueMembership(advocate1Id), true);
+
+    const overdueListRes = await request(app)
+      .get(`/api/v1/memberships/admin/users?status=OVERDUE&membershipId=${pastPlanRes.body.data.plan._id}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    assert.equal(overdueListRes.status, 200);
+    assert.ok(overdueListRes.body.data.enrollments.some((e) => e.userId._id === advocate1Id));
 
     // Paying all 4 months (including 2 overdue months) clears arrears and transitions to COMPLETED
     const clearRes = await request(app)

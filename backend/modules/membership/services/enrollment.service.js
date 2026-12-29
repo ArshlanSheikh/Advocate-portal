@@ -2,8 +2,11 @@ import Membership from "../models/membership.model.js";
 import UserMembership from "../models/userMembership.model.js";
 import User, { USER_PORTAL_ROLES } from "../../users/user.model.js";
 import Notification from "../../notifications/notification.model.js";
-import { runInOptionalTransaction } from "../utils/membership.helper.js";
-import { generateInstallmentsForEnrollment } from "./installment.service.js";
+import {
+  buildInitialInstallments,
+  reconcileInstallmentsAndSummary,
+  syncUserMembershipSummary,
+} from "./installment.service.js";
 
 const buildSnapshot = (plan, userRole) => ({
   name: plan.name,
@@ -49,8 +52,7 @@ export const enrollSingleUserInPlan = async ({ user, plan, referenceDate = new D
   });
 
   if (existing) {
-    // Ensure installments exist cleanly without altering snapshot
-    await generateInstallmentsForEnrollment({ userMembership: existing, referenceDate });
+    await syncUserMembershipSummary({ userMembershipId: existing._id, referenceDate });
     return { created: false, userMembership: existing };
   }
 
@@ -58,32 +60,29 @@ export const enrollSingleUserInPlan = async ({ user, plan, referenceDate = new D
   let wasCreated = false;
 
   try {
-    createdUm = await runInOptionalTransaction(async (session) => {
-      const [doc] = await UserMembership.create(
-        [
-          {
-            membershipId: plan._id,
-            userId: user._id,
-            membershipSnapshot: buildSnapshot(plan, user.role),
-            totalPaid: 0,
-            remainingAmount: plan.totalAmount,
-            paidMonths: 0,
-            unpaidMonths: plan.totalMonths,
-            totalMonths: plan.totalMonths,
-            status: "ACTIVE",
-            enrolledAt: new Date(),
-          },
-        ],
-        session ? { session } : undefined
-      );
+    const snapshot = buildSnapshot(plan, user.role);
+    const initialInstallments = buildInitialInstallments(snapshot, referenceDate);
+    const initialSummary = reconcileInstallmentsAndSummary(
+      {
+        membershipSnapshot: snapshot,
+        installments: initialInstallments,
+        isBlocked: false,
+      },
+      referenceDate
+    );
 
-      await generateInstallmentsForEnrollment({
-        userMembership: doc,
-        session,
-        referenceDate,
-      });
-
-      return doc;
+    createdUm = await UserMembership.create({
+      membershipId: plan._id,
+      userId: user._id,
+      membershipSnapshot: snapshot,
+      installments: initialSummary.installments,
+      totalPaid: initialSummary.totalPaid,
+      remainingAmount: initialSummary.remainingAmount,
+      paidMonths: initialSummary.paidMonths,
+      unpaidMonths: initialSummary.unpaidMonths,
+      totalMonths: initialSummary.totalMonths,
+      status: initialSummary.status,
+      enrolledAt: new Date(),
     });
 
     wasCreated = true;
@@ -94,7 +93,7 @@ export const enrollSingleUserInPlan = async ({ user, plan, referenceDate = new D
         userId: user._id,
       });
       if (createdUm) {
-        await generateInstallmentsForEnrollment({ userMembership: createdUm, referenceDate });
+        await syncUserMembershipSummary({ userMembershipId: createdUm._id, referenceDate });
       }
       return { created: false, userMembership: createdUm };
     }

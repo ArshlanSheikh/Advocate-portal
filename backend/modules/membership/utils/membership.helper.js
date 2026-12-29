@@ -131,31 +131,6 @@ export const computePlanStatus = ({ startDate, endDate, manualInactive = false }
   return "ACTIVE";
 };
 
-/**
- * Executes work inside an ACID MongoDB transaction when connected to a replica set
- * / MongoMemoryReplSet, and executes cleanly without crashing on standalone nodes.
- */
-export const runInOptionalTransaction = async (workFn) => {
-  const client = mongoose.connection?.getClient?.();
-  const topologyType = client?.topology?.description?.type;
-  const supportsTransactions = topologyType && topologyType !== "Single";
-
-  if (!supportsTransactions) {
-    return workFn(null);
-  }
-
-  const session = await mongoose.startSession();
-  try {
-    let result;
-    await session.withTransaction(async () => {
-      result = await workFn(session);
-    });
-    return result;
-  } finally {
-    await session.endSession();
-  }
-};
-
 export const buildPagination = (query = {}, defaultLimit = 15, maxLimit = 50) => {
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.min(maxLimit, Math.max(1, Number(query.limit) || defaultLimit));

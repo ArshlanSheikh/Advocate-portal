@@ -1,175 +1,162 @@
-import MembershipInstallment from "../models/membershipInstallment.model.js";
 import UserMembership from "../models/userMembership.model.js";
 import Membership from "../models/membership.model.js";
 import {
   assertPositiveIntegerMonths,
   buildMembershipError,
   computePlanStatus,
-  extractCalendarYearMonth,
   generateCalendarMonthRange,
   isCalendarMonthBefore,
-  runInOptionalTransaction,
 } from "../utils/membership.helper.js";
 
 /**
- * Generates idempotent monthly installment records for a UserMembership across the
- * full membership calendar range (inclusive of start month and end month).
- * Supports late enrollment: installs all months from membership start month to end month.
+ * Generates pre-populated chronological monthly installment objects for a
+ * UserMembership snapshot across startDate..endDate (inclusive).
  */
-export const generateInstallmentsForEnrollment = async ({
-  userMembership,
-  session = null,
-  referenceDate = new Date(),
-}) => {
-  const { startDate, endDate, monthlyFee } = userMembership.membershipSnapshot;
-  const calendarMonths = generateCalendarMonthRange(startDate, endDate);
-
-  const existing = await MembershipInstallment.find({
-    userMembershipId: userMembership._id,
-  })
-    .select("year month")
-    .session(session || null)
-    .lean();
-
-  const existingKeys = new Set(existing.map((e) => `${e.year}-${e.month}`));
-
-  const toInsert = [];
-  for (const { year, month } of calendarMonths) {
-    const key = `${year}-${month}`;
-    if (existingKeys.has(key)) continue;
-
-    const initialStatus = isCalendarMonthBefore(year, month, referenceDate)
-      ? "OVERDUE"
-      : "UNPAID";
-
-    toInsert.push({
-      userMembershipId: userMembership._id,
-      membershipId: userMembership.membershipId,
-      userId: userMembership.userId,
-      month,
-      year,
-      amount: monthlyFee,
-      status: initialStatus,
-      paymentId: null,
-      paidAt: null,
-    });
-  }
-
-  if (toInsert.length > 0) {
-    try {
-      await MembershipInstallment.insertMany(toInsert, {
-        ordered: false,
-        ...(session ? { session } : {}),
-      });
-    } catch (err) {
-      // Ignore duplicate-key races if concurrent enrollment hit the unique index
-      if (err?.code !== 11000 && !err?.writeErrors?.every((e) => e.code === 11000)) {
-        throw err;
-      }
-    }
-  }
-
-  return syncUserMembershipSummary({ userMembershipId: userMembership._id, session, referenceDate });
+export const buildInitialInstallments = (snapshot, referenceDate = new Date()) => {
+  const calendarMonths = generateCalendarMonthRange(snapshot.startDate, snapshot.endDate);
+  return calendarMonths.map(({ year, month }) => ({
+    month,
+    year,
+    amount: snapshot.monthlyFee,
+    status: isCalendarMonthBefore(year, month, referenceDate) ? "OVERDUE" : "UNPAID",
+    paymentId: null,
+    paidAt: null,
+  }));
 };
 
 /**
- * Recomputes installment overdue transitions and UserMembership totals/status from
- * authoritative database installment records so dashboard queries never rely solely
- * on background scheduler timing.
+ * Reconciles embedded installment overdue transitions (UNPAID <-> OVERDUE) against
+ * referenceDate and computes summary counters + UserMembership.status.
  */
-export const syncUserMembershipSummary = async ({
-  userMembershipId,
-  session = null,
-  referenceDate = new Date(),
-}) => {
-  const um = await UserMembership.findById(userMembershipId).session(session || null);
-  if (!um) return null;
+export const reconcileInstallmentsAndSummary = (um, referenceDate = new Date()) => {
+  const snap = um.membershipSnapshot;
+  let dirty = false;
 
-  const cur = extractCalendarYearMonth(referenceDate);
+  const list = (um.installments || []).map((raw) => {
+    const item = typeof raw.toObject === "function" ? raw.toObject() : { ...raw };
+    if (item.status === "UNPAID" && isCalendarMonthBefore(item.year, item.month, referenceDate)) {
+      item.status = "OVERDUE";
+      dirty = true;
+    } else if (
+      item.status === "OVERDUE" &&
+      !isCalendarMonthBefore(item.year, item.month, referenceDate)
+    ) {
+      item.status = "UNPAID";
+      dirty = true;
+    }
+    return item;
+  });
 
-  // Mark past calendar months that remain UNPAID as OVERDUE
-  await MembershipInstallment.updateMany(
-    {
-      userMembershipId: um._id,
-      status: "UNPAID",
-      $or: [
-        { year: { $lt: cur.year } },
-        { year: cur.year, month: { $lt: cur.month } },
-      ],
-    },
-    { $set: { status: "OVERDUE" } },
-    session ? { session } : undefined
-  );
+  list.sort((a, b) => a.year - b.year || a.month - b.month);
 
-  // Reconcile any future/current month marked OVERDUE back to UNPAID if date moved earlier (e.g., tests)
-  await MembershipInstallment.updateMany(
-    {
-      userMembershipId: um._id,
-      status: "OVERDUE",
-      $or: [
-        { year: { $gt: cur.year } },
-        { year: cur.year, month: { $gte: cur.month } },
-      ],
-    },
-    { $set: { status: "UNPAID" } },
-    session ? { session } : undefined
-  );
-
-  const installments = await MembershipInstallment.find({ userMembershipId: um._id })
-    .sort({ year: 1, month: 1 })
-    .session(session || null)
-    .lean();
-
-  let paidCount = 0;
+  let paidMonths = 0;
   let totalPaid = 0;
   let overdueCount = 0;
 
-  for (const inst of installments) {
+  for (const inst of list) {
     if (inst.status === "PAID") {
-      paidCount += 1;
+      paidMonths += 1;
       totalPaid += inst.amount;
     } else if (inst.status === "OVERDUE") {
       overdueCount += 1;
     }
   }
 
-  const totalMonths = installments.length || um.totalMonths;
-  const unpaidMonths = Math.max(0, totalMonths - paidCount);
-  const remainingAmount = Math.max(0, um.membershipSnapshot.totalAmount - totalPaid);
+  const totalMonths = list.length || um.totalMonths;
+  const unpaidMonths = Math.max(0, totalMonths - paidMonths);
+  const remainingAmount = Math.max(0, Number(snap.totalAmount || 0) - totalPaid);
 
   let nextStatus = "ACTIVE";
   if (um.isBlocked) {
     nextStatus = "BLOCKED";
   } else if (unpaidMonths === 0 && remainingAmount === 0) {
     nextStatus = "COMPLETED";
-  } else if (referenceDate > new Date(um.membershipSnapshot.endDate)) {
+  } else if (referenceDate > new Date(snap.endDate)) {
     nextStatus = "EXPIRED";
-  } else if (
-    overdueCount > 0 ||
-    referenceDate > new Date(um.membershipSnapshot.paymentDeadline)
-  ) {
+  } else if (overdueCount > 0 || referenceDate > new Date(snap.paymentDeadline)) {
     nextStatus = "OVERDUE";
   }
 
-  um.totalMonths = totalMonths;
-  um.paidMonths = paidCount;
-  um.unpaidMonths = unpaidMonths;
-  um.totalPaid = totalPaid;
-  um.remainingAmount = remainingAmount;
-  um.status = nextStatus;
+  if (
+    um.totalMonths !== totalMonths ||
+    um.paidMonths !== paidMonths ||
+    um.unpaidMonths !== unpaidMonths ||
+    um.totalPaid !== totalPaid ||
+    um.remainingAmount !== remainingAmount ||
+    um.status !== nextStatus
+  ) {
+    dirty = true;
+  }
 
-  await um.save({ session: session || undefined });
+  return {
+    installments: list,
+    totalMonths,
+    paidMonths,
+    unpaidMonths,
+    totalPaid,
+    remainingAmount,
+    overdueCount,
+    status: nextStatus,
+    dirty,
+  };
+};
+
+/**
+ * Syncs embedded installments and UserMembership counters/status in a single document
+ * write whenever overdue calendar months or deadline state changed.
+ */
+export const syncUserMembershipSummary = async ({
+  userMembershipId,
+  referenceDate = new Date(),
+}) => {
+  const um = await UserMembership.findById(userMembershipId);
+  if (!um) return null;
+
+  if (!Array.isArray(um.installments) || um.installments.length === 0) {
+    const legacyCollection = um.constructor?.db?.collection?.("membershipinstallments");
+    const legacyRows = legacyCollection
+      ? await legacyCollection
+          .find({ userMembershipId: um._id })
+          .sort({ year: 1, month: 1 })
+          .toArray()
+      : [];
+
+    um.installments =
+      legacyRows.length > 0
+        ? legacyRows.map((row) => ({
+            _id: row._id,
+            month: row.month,
+            year: row.year,
+            amount: row.amount,
+            status: row.status,
+            paymentId: row.paymentId || null,
+            paidAt: row.paidAt || null,
+          }))
+        : buildInitialInstallments(um.membershipSnapshot, referenceDate);
+  }
+
+  const reconciled = reconcileInstallmentsAndSummary(um, referenceDate);
+  if (!reconciled.dirty) {
+    return um;
+  }
+
+  um.installments = reconciled.installments;
+  um.totalMonths = reconciled.totalMonths;
+  um.paidMonths = reconciled.paidMonths;
+  um.unpaidMonths = reconciled.unpaidMonths;
+  um.totalPaid = reconciled.totalPaid;
+  um.remainingAmount = reconciled.remainingAmount;
+  um.status = reconciled.status;
+
+  await um.save();
   return um;
 };
 
 /**
- * Bulk-syncs all active/overdue/upcoming plans & non-completed UserMemberships cleanly
- * without loading N+1 installment arrays unnecessarily.
+ * Periodic & query-time sync sweeping open plans and open UserMembership records
+ * so embedded installment statuses and parent summaries remain fresh in MongoDB.
  */
 export const syncAllOverdueStatuses = async ({ userId = null, referenceDate = new Date() } = {}) => {
-  const cur = extractCalendarYearMonth(referenceDate);
-
-  // 1. Sync plan statuses (preserve INACTIVE manually deactivated plans)
   const plans = await Membership.find({ status: { $ne: "INACTIVE" } });
   for (const plan of plans) {
     const computed = computePlanStatus(
@@ -182,18 +169,6 @@ export const syncAllOverdueStatuses = async ({ userId = null, referenceDate = ne
     }
   }
 
-  // 2. Bulk-update past unpaid installments to OVERDUE
-  const instFilter = {
-    status: "UNPAID",
-    $or: [
-      { year: { $lt: cur.year } },
-      { year: cur.year, month: { $lt: cur.month } },
-    ],
-  };
-  if (userId) instFilter.userId = userId;
-  await MembershipInstallment.updateMany(instFilter, { $set: { status: "OVERDUE" } });
-
-  // 3. Update affected UserMembership statuses
   const umFilter = { status: { $nin: ["COMPLETED", "BLOCKED"] } };
   if (userId) umFilter.userId = userId;
   const openEnrollments = await UserMembership.find(umFilter).select("_id").lean();
@@ -207,127 +182,170 @@ export const getInstallmentsForUserMembership = async ({
   userMembershipId,
   referenceDate = new Date(),
 }) => {
-  await syncUserMembershipSummary({ userMembershipId, referenceDate });
-  return MembershipInstallment.find({ userMembershipId })
-    .sort({ year: 1, month: 1 })
-    .lean();
+  const um = await syncUserMembershipSummary({ userMembershipId, referenceDate });
+  if (!um) {
+    throw buildMembershipError(404, "UserMembership record not found", "NOT_FOUND");
+  }
+  const plain = um.toObject();
+  return (plain.installments || []).sort((a, b) => a.year - b.year || a.month - b.month);
+};
+
+export const getNextUnpaidInstallmentSlots = (userMembership, count) => {
+  return (userMembership?.installments || [])
+    .filter((i) => (i.status === "UNPAID" || i.status === "OVERDUE") && !i.paymentId)
+    .sort((a, b) => a.year - b.year || a.month - b.month)
+    .slice(0, count)
+    .map((i) => ({ month: i.month, year: i.year }));
+};
+
+export const hasUserOverdueMembership = async (userId, referenceDate = new Date()) => {
+  if (!userId) return false;
+  await syncAllOverdueStatuses({ userId, referenceDate });
+  const exists = await UserMembership.exists({ userId, status: "OVERDUE" });
+  return Boolean(exists);
 };
 
 /**
  * Atomically allocates a verified/recorded central Payment to the earliest unpaid
- * (UNPAID or OVERDUE) monthly installments for that UserMembership.
+ * (UNPAID or OVERDUE) slots inside `UserMembership.installments` in a single document update.
  * Idempotent by paymentId: repeated calls for the same paymentId are safe no-ops.
  */
-export const allocatePaymentToInstallments = async (payment) => {
+export const allocatePaymentToInstallments = async (payment, referenceDate = new Date()) => {
   if (!payment?._id || !payment?.serviceReferenceId) {
     throw buildMembershipError(400, "Payment missing serviceReferenceId (UserMembership ID)", [
       "serviceReferenceId",
     ]);
   }
 
-  return runInOptionalTransaction(async (session) => {
-    // Strict idempotency guard: never allocate the same paymentId twice
-    const existingAllocated = await MembershipInstallment.find({ paymentId: payment._id })
-      .sort({ year: 1, month: 1 })
-      .session(session || null)
-      .lean();
+  const um = await syncUserMembershipSummary({
+    userMembershipId: payment.serviceReferenceId,
+    referenceDate,
+  });
 
-    if (existingAllocated.length > 0) {
-      const um = await UserMembership.findById(payment.serviceReferenceId).session(session || null);
-      return {
-        alreadyAllocated: true,
-        allocatedInstallments: existingAllocated,
-        userMembership: um,
-      };
-    }
+  if (!um) {
+    throw buildMembershipError(404, "UserMembership record not found for allocation", "NOT_FOUND");
+  }
 
-    const um = await UserMembership.findById(payment.serviceReferenceId).session(session || null);
-    if (!um) {
-      throw buildMembershipError(404, "UserMembership record not found for allocation", "NOT_FOUND");
-    }
+  const paymentIdStr = payment._id.toString();
+  const plain = um.toObject();
 
-    const monthlyFee = um.membershipSnapshot.monthlyFee;
-    const requestedMonths = Number(payment.metadata?.monthsCount);
-    const monthsCount = Number.isInteger(requestedMonths)
-      ? requestedMonths
-      : Math.floor(payment.amount / monthlyFee);
+  const existingAllocated = (plain.installments || [])
+    .filter((i) => i.paymentId?.toString() === paymentIdStr)
+    .sort((a, b) => a.year - b.year || a.month - b.month);
 
-    assertPositiveIntegerMonths(monthsCount, "monthsCount");
-
-    if (payment.amount !== monthsCount * monthlyFee) {
-      throw buildMembershipError(
-        409,
-        `Payment amount (${payment.amount}) does not equal ${monthsCount} × ${monthlyFee}`,
-        "AMOUNT_MISMATCH"
-      );
-    }
-
-    const unpaidSlots = await MembershipInstallment.find({
-      userMembershipId: um._id,
-      status: { $in: ["UNPAID", "OVERDUE"] },
-    })
-      .sort({ year: 1, month: 1 })
-      .limit(monthsCount)
-      .session(session || null);
-
-    if (unpaidSlots.length < monthsCount) {
-      throw buildMembershipError(
-        409,
-        `Only ${unpaidSlots.length} unpaid installment(s) remain, cannot allocate ${monthsCount}`,
-        "INSUFFICIENT_UNPAID_INSTALLMENTS"
-      );
-    }
-
-    const targetIds = unpaidSlots.map((slot) => slot._id);
-    const paidAt = payment.receivedAt || new Date();
-
-    const updateRes = await MembershipInstallment.updateMany(
-      {
-        _id: { $in: targetIds },
-        status: { $in: ["UNPAID", "OVERDUE"] },
-        paymentId: null,
-      },
-      {
-        $set: {
-          status: "PAID",
-          paymentId: payment._id,
-          paidAt,
-        },
-      },
-      session ? { session } : undefined
-    );
-
-    if (updateRes.modifiedCount !== targetIds.length) {
-      throw buildMembershipError(
-        409,
-        "Concurrent installment allocation detected; retry safely",
-        "ALLOCATION_CONFLICT"
-      );
-    }
-
-    const updatedUm = await syncUserMembershipSummary({
-      userMembershipId: um._id,
-      session,
-    });
-
-    const allocatedInstallments = await MembershipInstallment.find({
-      _id: { $in: targetIds },
-    })
-      .sort({ year: 1, month: 1 })
-      .session(session || null)
-      .lean();
-
+  if (existingAllocated.length > 0) {
     return {
-      alreadyAllocated: false,
-      allocatedInstallments,
-      userMembership: updatedUm,
+      alreadyAllocated: true,
+      allocatedInstallments: existingAllocated,
+      userMembership: um,
+    };
+  }
+
+  const monthlyFee = plain.membershipSnapshot.monthlyFee;
+  const requestedMonths = Number(payment.metadata?.monthsCount);
+  const monthsCount = Number.isInteger(requestedMonths)
+    ? requestedMonths
+    : Math.floor(payment.amount / monthlyFee);
+
+  assertPositiveIntegerMonths(monthsCount, "monthsCount");
+
+  if (payment.amount !== monthsCount * monthlyFee) {
+    throw buildMembershipError(
+      409,
+      `Payment amount (${payment.amount}) does not equal ${monthsCount} × ${monthlyFee}`,
+      "AMOUNT_MISMATCH"
+    );
+  }
+
+  const sortedInstallments = [...(plain.installments || [])].sort(
+    (a, b) => a.year - b.year || a.month - b.month
+  );
+  const unpaidSlots = sortedInstallments.filter(
+    (slot) => (slot.status === "UNPAID" || slot.status === "OVERDUE") && !slot.paymentId
+  );
+
+  if (unpaidSlots.length < monthsCount) {
+    throw buildMembershipError(
+      409,
+      `Only ${unpaidSlots.length} unpaid installment(s) remain, cannot allocate ${monthsCount}`,
+      "INSUFFICIENT_UNPAID_INSTALLMENTS"
+    );
+  }
+
+  const targetKeys = new Set(
+    unpaidSlots.slice(0, monthsCount).map((slot) => `${slot.year}-${slot.month}`)
+  );
+  const paidAt = payment.receivedAt ? new Date(payment.receivedAt) : new Date();
+
+  const nextInstallments = sortedInstallments.map((slot) => {
+    if (!targetKeys.has(`${slot.year}-${slot.month}`)) return slot;
+    return {
+      ...slot,
+      status: "PAID",
+      paymentId: payment._id,
+      paidAt,
     };
   });
+
+  const nextSummary = reconcileInstallmentsAndSummary(
+    { ...plain, installments: nextInstallments },
+    referenceDate
+  );
+
+  const updatedUm = await UserMembership.findOneAndUpdate(
+    {
+      _id: um._id,
+      "installments.paymentId": { $ne: payment._id },
+      unpaidMonths: { $gte: monthsCount },
+    },
+    {
+      $set: {
+        installments: nextSummary.installments,
+        totalMonths: nextSummary.totalMonths,
+        paidMonths: nextSummary.paidMonths,
+        unpaidMonths: nextSummary.unpaidMonths,
+        totalPaid: nextSummary.totalPaid,
+        remainingAmount: nextSummary.remainingAmount,
+        status: nextSummary.status,
+      },
+    },
+    { new: true }
+  );
+
+  if (!updatedUm) {
+    const latest = await UserMembership.findById(um._id).lean();
+    const racedEntries = (latest?.installments || []).filter(
+      (e) => e.paymentId?.toString() === paymentIdStr
+    );
+    if (racedEntries.length > 0) {
+      return {
+        alreadyAllocated: true,
+        allocatedInstallments: racedEntries,
+        userMembership: latest,
+      };
+    }
+    throw buildMembershipError(
+      409,
+      "Concurrent installment allocation detected; retry safely",
+      "ALLOCATION_CONFLICT"
+    );
+  }
+
+  const allocatedInstallments = updatedUm
+    .toObject()
+    .installments.filter((i) => targetKeys.has(`${i.year}-${i.month}`))
+    .sort((a, b) => a.year - b.year || a.month - b.month);
+
+  return {
+    alreadyAllocated: false,
+    allocatedInstallments,
+    userMembership: updatedUm,
+  };
 };
 
 /**
  * Validates whether a refund amount can cleanly revert whole calendar-month installments
- * tied to the specified payment, then executes the installment revert atomically.
+ * linked to the specified payment inside `UserMembership.installments`.
  */
 export const validateRefundInstallmentReversal = async ({ userMembershipId, payment, refundAmount }) => {
   const um = await UserMembership.findById(userMembershipId).lean();
@@ -345,13 +363,10 @@ export const validateRefundInstallmentReversal = async ({ userMembershipId, paym
   }
 
   const monthsToRevert = refundAmount / monthlyFee;
-  const allocatedPaid = await MembershipInstallment.find({
-    userMembershipId: um._id,
-    paymentId: payment._id,
-    status: "PAID",
-  })
-    .sort({ year: -1, month: -1 })
-    .lean();
+  const paymentIdStr = payment._id.toString();
+  const allocatedPaid = (um.installments || [])
+    .filter((i) => i.status === "PAID" && i.paymentId?.toString() === paymentIdStr)
+    .sort((a, b) => b.year - a.year || b.month - a.month);
 
   if (allocatedPaid.length < monthsToRevert) {
     throw buildMembershipError(
@@ -374,43 +389,73 @@ export const revertInstallmentsForRefund = async ({
   monthsToRevert,
   referenceDate = new Date(),
 }) => {
-  return runInOptionalTransaction(async (session) => {
-    const slots = await MembershipInstallment.find({
-      userMembershipId,
-      paymentId,
-      status: "PAID",
-    })
-      .sort({ year: -1, month: -1 })
-      .limit(monthsToRevert)
-      .session(session || null);
+  const um = await UserMembership.findById(userMembershipId);
+  if (!um) {
+    throw buildMembershipError(404, "UserMembership record not found", "NOT_FOUND");
+  }
 
-    if (slots.length < monthsToRevert) {
-      throw buildMembershipError(
-        409,
-        "Linked paid installments changed concurrently during refund reversal",
-        "REFUND_REVERT_CONFLICT"
-      );
-    }
+  const plain = um.toObject();
+  const paymentIdStr = paymentId.toString();
+  const matching = (plain.installments || [])
+    .filter((i) => i.status === "PAID" && i.paymentId?.toString() === paymentIdStr)
+    .sort((a, b) => b.year - a.year || b.month - a.month);
 
-    for (const slot of slots) {
-      slot.status = isCalendarMonthBefore(slot.year, slot.month, referenceDate)
-        ? "OVERDUE"
-        : "UNPAID";
-      slot.paymentId = null;
-      slot.paidAt = null;
-      await slot.save({ session: session || undefined });
-    }
+  if (matching.length < monthsToRevert) {
+    throw buildMembershipError(
+      409,
+      "Linked paid installments changed concurrently during refund reversal",
+      "REFUND_REVERT_CONFLICT"
+    );
+  }
 
-    const updatedUm = await syncUserMembershipSummary({
-      userMembershipId,
-      session,
-      referenceDate,
-    });
+  const toRevert = matching.slice(0, monthsToRevert);
+  const revertKeys = new Set(toRevert.map((s) => `${s.year}-${s.month}`));
 
+  const nextInstallments = (plain.installments || []).map((slot) => {
+    if (!revertKeys.has(`${slot.year}-${slot.month}`)) return slot;
     return {
-      revertedCount: slots.length,
-      revertedInstallments: slots.map((s) => ({ month: s.month, year: s.year })),
-      userMembership: updatedUm,
+      ...slot,
+      status: isCalendarMonthBefore(slot.year, slot.month, referenceDate) ? "OVERDUE" : "UNPAID",
+      paymentId: null,
+      paidAt: null,
     };
   });
+
+  const nextSummary = reconcileInstallmentsAndSummary(
+    { ...plain, installments: nextInstallments },
+    referenceDate
+  );
+
+  const updatedUm = await UserMembership.findOneAndUpdate(
+    {
+      _id: um._id,
+      paidMonths: um.paidMonths,
+    },
+    {
+      $set: {
+        installments: nextSummary.installments,
+        totalMonths: nextSummary.totalMonths,
+        paidMonths: nextSummary.paidMonths,
+        unpaidMonths: nextSummary.unpaidMonths,
+        totalPaid: nextSummary.totalPaid,
+        remainingAmount: nextSummary.remainingAmount,
+        status: nextSummary.status,
+      },
+    },
+    { new: true }
+  );
+
+  if (!updatedUm) {
+    throw buildMembershipError(
+      409,
+      "Membership ledger modified concurrently during refund reversal",
+      "REFUND_REVERT_CONFLICT"
+    );
+  }
+
+  return {
+    revertedCount: toRevert.length,
+    revertedInstallments: toRevert.map((s) => ({ month: s.month, year: s.year })),
+    userMembership: updatedUm,
+  };
 };

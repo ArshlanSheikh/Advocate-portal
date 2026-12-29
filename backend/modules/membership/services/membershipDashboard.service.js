@@ -1,13 +1,11 @@
 import Membership from "../models/membership.model.js";
 import UserMembership from "../models/userMembership.model.js";
-import MembershipInstallment from "../models/membershipInstallment.model.js";
 import User, { USER_PORTAL_ROLES } from "../../users/user.model.js";
 import UserProfile from "../../users/userProfile.model.js";
 import { AuditLog } from "../../users/admin/admin.model.js";
 import { paymentService } from "../../payment/index.js";
 import { buildMembershipError, buildPagination, isValidObjectId } from "../utils/membership.helper.js";
 import {
-  getInstallmentsForUserMembership,
   syncAllOverdueStatuses,
   syncUserMembershipSummary,
 } from "./installment.service.js";
@@ -135,9 +133,8 @@ export const getAdminUserMembershipDetail = async (userMembershipId) => {
     .populate("blockedBy", "fullName role")
     .lean();
 
-  const [profile, installments, paymentsData, refundsData, auditLogs] = await Promise.all([
+  const [profile, paymentsData, refundsData, auditLogs] = await Promise.all([
     UserProfile.findOne({ userId: userMembership.userId?._id }).lean(),
-    MembershipInstallment.find({ userMembershipId }).sort({ year: 1, month: 1 }).lean(),
     paymentService.getPaymentsByService({
       serviceType: "MEMBERSHIP",
       serviceReferenceId: userMembershipId.toString(),
@@ -155,6 +152,9 @@ export const getAdminUserMembershipDetail = async (userMembershipId) => {
       .lean(),
   ]);
 
+  const installments = [...(userMembership.installments || [])].sort(
+    (a, b) => a.year - b.year || a.month - b.month
+  );
   const overdueMonthsCount = installments.filter((i) => i.status === "OVERDUE").length;
 
   return {
@@ -179,23 +179,10 @@ export const getMyMemberships = async (userId) => {
     .sort({ createdAt: -1 })
     .lean();
 
-  const umIds = memberships.map((m) => m._id);
-  const allInstallments =
-    umIds.length > 0
-      ? await MembershipInstallment.find({ userMembershipId: { $in: umIds } })
-          .sort({ year: 1, month: 1 })
-          .lean()
-      : [];
-
-  const instMap = new Map();
-  for (const inst of allInstallments) {
-    const key = inst.userMembershipId.toString();
-    if (!instMap.has(key)) instMap.set(key, []);
-    instMap.get(key).push(inst);
-  }
-
   return memberships.map((m) => {
-    const insts = instMap.get(m._id.toString()) || [];
+    const insts = [...(m.installments || [])].sort(
+      (a, b) => a.year - b.year || a.month - b.month
+    );
     const overdueCount = insts.filter((i) => i.status === "OVERDUE").length;
     return {
       ...m,
@@ -221,8 +208,12 @@ export const getMyMembershipDetail = async ({ userMembershipId, userId }) => {
     throw buildMembershipError(403, "You are not authorized to view this membership", "FORBIDDEN");
   }
 
-  const [installments, paymentsData] = await Promise.all([
-    getInstallmentsForUserMembership({ userMembershipId: um._id }),
+  await syncUserMembershipSummary({ userMembershipId: um._id });
+
+  const [refreshed, paymentsData] = await Promise.all([
+    UserMembership.findById(um._id)
+      .populate("membershipId", "name description status")
+      .lean(),
     paymentService.getPaymentsByService({
       serviceType: "MEMBERSHIP",
       serviceReferenceId: um._id.toString(),
@@ -230,9 +221,9 @@ export const getMyMembershipDetail = async ({ userMembershipId, userId }) => {
     }),
   ]);
 
-  const refreshed = await UserMembership.findById(um._id)
-    .populate("membershipId", "name description status")
-    .lean();
+  const installments = [...(refreshed?.installments || [])].sort(
+    (a, b) => a.year - b.year || a.month - b.month
+  );
 
   return {
     userMembership: refreshed,
