@@ -4,7 +4,6 @@ import { useFetch } from "../../../hooks/useFetch.js";
 import { userService } from "../../../services/userService.js";
 import Loader from "../../../components/common/Loader/Loader.jsx";
 import EmptyState from "../../../components/common/EmptyState/EmptyState.jsx";
-import Modal from "../../../components/common/Modal/Modal.jsx";
 import PaymentReceiptModal from "../../../components/common/PaymentReceiptModal/PaymentReceiptModal.jsx";
 import { formatDate, formatPaise, getStatusVariant } from "../../../utils/formatters.js";
 import { launchRazorpayCheckout } from "../../../utils/razorpayCheckout.js";
@@ -42,7 +41,6 @@ const UserMembership = () => {
   const [resuming, setResuming] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [verifying, setVerifying] = useState(false);
-  const [sandboxCheckout, setSandboxCheckout] = useState(null);
   const [receipt, setReceipt] = useState(null);
   const [banner, setBanner] = useState({ type: "", text: "" });
 
@@ -74,7 +72,6 @@ const UserMembership = () => {
     setBanner({ type: "", text: "" });
     try {
       const res = await userService.verifyOnlinePayment({ paymentId, ...payload });
-      setSandboxCheckout(null);
       setBanner({
         type: "ok",
         text: res.callbackDelivered === false
@@ -108,8 +105,8 @@ const UserMembership = () => {
           setBanner({ type: "err", text: "Razorpay checkout was cancelled before payment completion." });
           refreshMembershipData();
         },
-        onSandboxFallback: (ord) => {
-          setSandboxCheckout({ payment, order: ord, monthsCount });
+        onError: (err) => {
+          setBanner({ type: "err", text: err?.message || "Unable to load Razorpay Checkout." });
         },
       });
     } catch (err) {
@@ -147,8 +144,8 @@ const UserMembership = () => {
           });
           refreshMembershipData();
         },
-        onSandboxFallback: (ord) => {
-          setSandboxCheckout({ payment: res.payment, order: ord, monthsCount: resumedMonths });
+        onError: (err) => {
+          setBanner({ type: "err", text: err?.message || "Unable to load Razorpay Checkout." });
         },
       });
     } catch (err) {
@@ -326,15 +323,19 @@ const UserMembership = () => {
                           <button
                             type="button"
                             className="btn btn-sm btn-primary"
-                            disabled={resuming || cancelling}
+                            disabled={resuming || cancelling || verifying}
                             onClick={() => handleResumePending(pendingPayments[0])}
                           >
-                            {resuming ? "Opening Checkout..." : "Resume Payment"}
+                            {verifying
+                              ? "Verifying Payment..."
+                              : resuming
+                              ? "Opening Checkout..."
+                              : "Resume Payment"}
                           </button>
                           <button
                             type="button"
                             className="btn btn-sm btn-outline"
-                            disabled={resuming || cancelling}
+                            disabled={resuming || cancelling || verifying}
                             onClick={() => handleCancelPending(pendingPayments[0]._id)}
                           >
                             {cancelling ? "Cancelling..." : "Cancel Pending Order"}
@@ -367,10 +368,12 @@ const UserMembership = () => {
                           <button
                             type="button"
                             className="btn btn-primary"
-                            disabled={initiating || pendingPayments.length > 0}
+                            disabled={initiating || verifying || pendingPayments.length > 0}
                             onClick={handlePayNow}
                           >
-                            {initiating
+                            {verifying
+                              ? "Verifying Payment..."
+                              : initiating
                               ? "Creating Order..."
                               : `Pay ${formatPaise(monthsCount * (snap.monthlyFee || 0))} Now`}
                           </button>
@@ -480,42 +483,6 @@ const UserMembership = () => {
           )}
         </>
       )}
-
-      <Modal
-        isOpen={Boolean(sandboxCheckout)}
-        onClose={() => !verifying && setSandboxCheckout(null)}
-        title="Razorpay Sandbox Checkout"
-      >
-        {sandboxCheckout && (
-          <div className={styles.modalGrid}>
-            <p style={{ margin: 0 }}>
-              Confirm membership payment of{" "}
-              <strong>{formatPaise(sandboxCheckout.payment?.amount)}</strong> for{" "}
-              <strong>{sandboxCheckout.monthsCount} month(s)</strong> ({snap.name}).
-            </p>
-            <div style={{ fontSize: 12.5, color: "var(--muted)" }}>
-              Order ID: <code>{sandboxCheckout.order?.providerOrderId}</code>
-            </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={verifying}
-              onClick={() =>
-                completeVerification({
-                  paymentId: sandboxCheckout.payment._id,
-                  payload: {
-                    providerOrderId: sandboxCheckout.order.sandboxHelper.providerOrderId,
-                    providerPaymentId: sandboxCheckout.order.sandboxHelper.providerPaymentId,
-                    providerSignature: sandboxCheckout.order.sandboxHelper.providerSignature,
-                  },
-                })
-              }
-            >
-              {verifying ? "Verifying & Allocating Months..." : "Complete & Verify Payment"}
-            </button>
-          </div>
-        )}
-      </Modal>
 
       <PaymentReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
     </div>

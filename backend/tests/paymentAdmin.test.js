@@ -4,12 +4,16 @@ import request from "supertest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 
-process.env.NODE_ENV = "test";
+import {
+  buildSignedPaymentPayload,
+  configureTestRazorpayEnv,
+  installMockRazorpayClient,
+  resetMockRazorpayClient,
+} from "./helpers/mockRazorpay.js";
+
 process.env.JWT_ACCESS_SECRET = "test_access_secret_key_for_unit_integration_tests";
 process.env.JWT_REFRESH_SECRET = "test_refresh_secret_key_for_unit_integration_tests";
-process.env.PAYMENT_MODE = "sandbox";
-process.env.RAZORPAY_KEY_SECRET = "test_rzp_secret_12345";
-process.env.RAZORPAY_WEBHOOK_SECRET = "test_rzp_webhook_secret_12345";
+configureTestRazorpayEnv();
 
 import app from "../app.js";
 import connectDB from "../config/db.js";
@@ -33,6 +37,7 @@ let cashPaymentId;
 
 describe("Read-Only Admin Payment Management Dashboard Suite", () => {
   before(async () => {
+    installMockRazorpayClient();
     mongoServer = await MongoMemoryServer.create();
     await connectDB(mongoServer.getUri());
     await seedDatabase();
@@ -59,6 +64,7 @@ describe("Read-Only Admin Payment Management Dashboard Suite", () => {
   });
 
   after(async () => {
+    resetMockRazorpayClient();
     await mongoose.disconnect();
     if (mongoServer) await mongoServer.stop();
   });
@@ -151,16 +157,14 @@ describe("Read-Only Admin Payment Management Dashboard Suite", () => {
       .send({ monthsCount: 2 });
     assert.equal(payOrder.status, 201);
     membershipOnlinePaymentId = payOrder.body.data.payment._id;
-    const helper = payOrder.body.data.order.sandboxHelper;
+    const signedPayload = buildSignedPaymentPayload(payOrder.body.data.order.providerOrderId);
 
     const verifyOnline = await request(app)
       .post("/api/v1/payments/verify")
       .set("Authorization", `Bearer ${advocate1Token}`)
       .send({
         paymentId: membershipOnlinePaymentId,
-        providerOrderId: helper.providerOrderId,
-        providerPaymentId: helper.providerPaymentId,
-        providerSignature: helper.providerSignature,
+        ...signedPayload,
       });
     assert.equal(verifyOnline.status, 200);
 
@@ -349,7 +353,7 @@ describe("Read-Only Admin Payment Management Dashboard Suite", () => {
     assert.equal(md.payment._id, membershipOnlinePaymentId);
     assert.equal(md.payment.providerSignature, undefined);
     assert.equal(md.user.passwordHash, undefined);
-    assert.equal(md.onlineInfo.providerOrderId, helper.providerOrderId);
+    assert.equal(md.onlineInfo.providerOrderId, signedPayload.providerOrderId);
     assert.equal(md.serviceInfo.membership.planName, "Admin Ledger Test Plan 2027");
     assert.equal(md.serviceInfo.allocatedInstallments.length, 2);
     assert.ok(md.lifecycleEvents.some((e) => e.event === "PAYMENT_COMPLETED"));

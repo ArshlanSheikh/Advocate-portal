@@ -14,6 +14,7 @@ import {
   canTransitionStatus,
   generateUniqueFieldCode,
   getServiceHandler,
+  isLegacySandboxIdentifier,
   normalizeServiceRefId,
   registerServiceHandler,
 } from "../utils/payment.helper.js";
@@ -142,8 +143,6 @@ export const createOnlinePayment = async ({
       amount: gatewayOrder.amount,
       currency: gatewayOrder.currency,
       keyId: gatewayOrder.keyId,
-      mode: gatewayOrder.mode,
-      sandboxHelper: gatewayOrder.sandboxHelper,
     },
   };
 };
@@ -224,6 +223,7 @@ export const reconcilePendingPaymentWithGateway = async (
     payment.paymentMethod !== "ONLINE" ||
     payment.paymentProvider !== "RAZORPAY" ||
     !payment.providerOrderId ||
+    isLegacySandboxIdentifier(payment.providerOrderId) ||
     !["PENDING", "FAILED", "CANCELLED"].includes(payment.paymentStatus)
   ) {
     return { reconciledAsSuccess: false, payment };
@@ -284,6 +284,14 @@ export const verifyOnlinePayment = async ({
 
   if (payment.providerOrderId !== providerOrderId) {
     throw buildPaymentError(400, "Provider order ID mismatch", "ORDER_MISMATCH");
+  }
+
+  if (isLegacySandboxIdentifier(payment.providerOrderId)) {
+    throw buildPaymentError(
+      409,
+      "Legacy sandbox payment orders cannot be verified in Live Razorpay mode.",
+      "LEGACY_SANDBOX_ORDER"
+    );
   }
 
   // Idempotent return if already completed with the same gateway payment
@@ -508,6 +516,14 @@ export const resumePendingPayment = async ({
   }
   if (payment.paymentMethod !== "ONLINE" || payment.paymentProvider !== "RAZORPAY") {
     throw buildPaymentError(400, "Only online Razorpay payments can be resumed", "INVALID_PROVIDER");
+  }
+
+  if (isLegacySandboxIdentifier(payment.providerOrderId)) {
+    throw buildPaymentError(
+      409,
+      "Legacy sandbox payment orders cannot be resumed. Please cancel this pending order and start a new payment.",
+      "LEGACY_SANDBOX_ORDER"
+    );
   }
 
   if (["SUCCESS", "PARTIALLY_REFUNDED", "REFUNDED"].includes(payment.paymentStatus)) {

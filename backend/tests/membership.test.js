@@ -1,16 +1,21 @@
-import crypto from "crypto";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 
-process.env.NODE_ENV = "test";
+import {
+  buildSignedPaymentPayload,
+  configureTestRazorpayEnv,
+  installMockRazorpayClient,
+  resetMockRazorpayClient,
+  signRazorpayPayment,
+  signWebhookBody,
+} from "./helpers/mockRazorpay.js";
+
 process.env.JWT_ACCESS_SECRET = "test_access_secret_key_for_unit_integration_tests";
 process.env.JWT_REFRESH_SECRET = "test_refresh_secret_key_for_unit_integration_tests";
-process.env.PAYMENT_MODE = "sandbox";
-process.env.RAZORPAY_KEY_SECRET = "test_rzp_secret_12345";
-process.env.RAZORPAY_WEBHOOK_SECRET = "test_rzp_webhook_secret_12345";
+configureTestRazorpayEnv();
 
 import app from "../app.js";
 import connectDB from "../config/db.js";
@@ -43,23 +48,9 @@ let createdPlanId;
 let adv1EnrollmentId;
 let adv2EnrollmentId;
 
-const signRazorpayPayment = (orderId, paymentId) =>
-  crypto
-    .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-    .update(`${orderId}|${paymentId}`)
-    .digest("hex");
-
-const signWebhookBody = (payloadObj) => {
-  const rawBody = JSON.stringify(payloadObj);
-  const signature = crypto
-    .createHmac("sha256", process.env.RAZORPAY_WEBHOOK_SECRET)
-    .update(rawBody)
-    .digest("hex");
-  return { rawBody, signature };
-};
-
 describe("Independent Membership Module Suite", () => {
   before(async () => {
+    installMockRazorpayClient();
     mongoServer = await MongoMemoryServer.create();
     await connectDB(mongoServer.getUri());
     await seedDatabase();
@@ -92,6 +83,7 @@ describe("Independent Membership Module Suite", () => {
   });
 
   after(async () => {
+    resetMockRazorpayClient();
     await mongoose.disconnect();
     if (mongoServer) await mongoServer.stop();
   });
@@ -385,7 +377,8 @@ describe("Independent Membership Module Suite", () => {
     assert.equal(ownerResume.status, 200);
     assert.equal(ownerResume.body.data.alreadyCompleted, false);
     assert.equal(ownerResume.body.data.order.providerOrderId, order.providerOrderId);
-    assert.ok(ownerResume.body.data.order.sandboxHelper?.providerSignature);
+    assert.equal(ownerResume.body.data.order.keyId, process.env.RAZORPAY_KEY_ID);
+    assert.equal(ownerResume.body.data.order.sandboxHelper, undefined);
 
     // Cancel pending order -> releases lock -> re-create new order cleanly
     const cancelRes = await request(app)
@@ -723,21 +716,19 @@ describe("Independent Membership Module Suite", () => {
     assert.equal(freshAfterExpiryRes.status, 201);
     const activePendingPay = freshAfterExpiryRes.body.data.payment;
 
-    // 2. Resuming active order + completing verification via returned sandboxHelper allocates month
+    // 2. Resuming active order + completing verification via signed gateway payload allocates month
     const resumeRes = await request(app)
       .post(`/api/v1/payments/${activePendingPay._id}/resume`)
       .set("Authorization", `Bearer ${advocate2Token}`);
     assert.equal(resumeRes.status, 200);
-    const helper = resumeRes.body.data.order.sandboxHelper;
+    const signedResumed = buildSignedPaymentPayload(resumeRes.body.data.order.providerOrderId);
 
     const verifyResumed = await request(app)
       .post("/api/v1/payments/verify")
       .set("Authorization", `Bearer ${advocate2Token}`)
       .send({
         paymentId: activePendingPay._id,
-        providerOrderId: helper.providerOrderId,
-        providerPaymentId: helper.providerPaymentId,
-        providerSignature: helper.providerSignature,
+        ...signedResumed,
       });
     assert.equal(verifyResumed.status, 200);
     assert.equal(verifyResumed.body.data.callbackDelivered, true);
@@ -783,7 +774,7 @@ describe("Independent Membership Module Suite", () => {
       payload: {
         payment: {
           entity: {
-            id: "pay_wh_late_cancel_01",
+            id: "pay_mock_late_cancel_01",
             order_id: racedOrder.providerOrderId,
             amount: racedPay.amount,
           },

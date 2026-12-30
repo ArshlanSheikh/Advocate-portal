@@ -1,26 +1,31 @@
-import crypto from "crypto";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 
-process.env.NODE_ENV = "test";
+import {
+  buildSignedPaymentPayload,
+  configureTestRazorpayEnv,
+  installMockRazorpayClient,
+  resetMockRazorpayClient,
+  signWebhookBody,
+} from "./helpers/mockRazorpay.js";
+
 process.env.JWT_ACCESS_SECRET = "test_access_secret_key_for_unit_integration_tests";
 process.env.JWT_REFRESH_SECRET = "test_refresh_secret_key_for_unit_integration_tests";
-process.env.PAYMENT_MODE = "sandbox";
-process.env.RAZORPAY_KEY_SECRET = "test_rzp_secret_12345";
-process.env.RAZORPAY_WEBHOOK_SECRET = "test_rzp_webhook_secret_12345";
+configureTestRazorpayEnv();
 
 import app from "../app.js";
 import connectDB from "../config/db.js";
 import { seedDatabase } from "../seed.js";
 import User from "../modules/users/user.model.js";
-import { Payment, Refund, paymentService } from "../modules/payment/index.js";
+import { Payment, Refund, paymentService, razorpayService } from "../modules/payment/index.js";
 import { clearServiceHandlers } from "../modules/payment/utils/payment.helper.js";
 import { defaultRateLimitStore } from "../middleware/rateLimit.store.js";
 
 let mongoServer;
+let mockRazorpayClient;
 let advocate1Token;
 let advocate1Id;
 let advocate2Token;
@@ -29,6 +34,7 @@ let adminId;
 
 describe("Centralized Payment Module Suite", () => {
   before(async () => {
+    mockRazorpayClient = installMockRazorpayClient();
     mongoServer = await MongoMemoryServer.create();
     await connectDB(mongoServer.getUri());
     await seedDatabase();
@@ -55,6 +61,7 @@ describe("Centralized Payment Module Suite", () => {
 
   after(async () => {
     clearServiceHandlers();
+    resetMockRazorpayClient();
     await mongoose.disconnect();
     if (mongoServer) await mongoServer.stop();
   });
@@ -93,7 +100,12 @@ describe("Centralized Payment Module Suite", () => {
     assert.equal(payment.paymentProvider, "RAZORPAY");
     assert.equal(payment.paymentStatus, "PENDING");
     assert.ok(payment.paymentReference.startsWith("PAY-"));
-    assert.ok(order.sandboxHelper);
+    assert.equal(order.sandboxHelper, undefined);
+    assert.equal(order.mode, undefined);
+    assert.equal(order.keyId, process.env.RAZORPAY_KEY_ID);
+    assert.ok(mockRazorpayClient.createdOrders.has(order.providerOrderId));
+
+    const signedPayload = buildSignedPaymentPayload(order.providerOrderId);
 
     // Tampered signature fails cleanly & marks FAILED
     const badVerify = await request(app)
@@ -102,7 +114,7 @@ describe("Centralized Payment Module Suite", () => {
       .send({
         paymentId: payment._id,
         providerOrderId: order.providerOrderId,
-        providerPaymentId: order.sandboxHelper.providerPaymentId,
+        providerPaymentId: signedPayload.providerPaymentId,
         providerSignature: "tampered_signature",
       });
     assert.equal(badVerify.status, 400);
@@ -115,9 +127,7 @@ describe("Centralized Payment Module Suite", () => {
       .set("Authorization", `Bearer ${advocate1Token}`)
       .send({
         paymentId: payment._id,
-        providerOrderId: order.providerOrderId,
-        providerPaymentId: order.sandboxHelper.providerPaymentId,
-        providerSignature: order.sandboxHelper.providerSignature,
+        ...signedPayload,
       });
     assert.equal(goodVerify.status, 200);
     assert.equal(goodVerify.body.data.payment.paymentStatus, "SUCCESS");
@@ -130,9 +140,7 @@ describe("Centralized Payment Module Suite", () => {
       .set("Authorization", `Bearer ${advocate1Token}`)
       .send({
         paymentId: payment._id,
-        providerOrderId: order.providerOrderId,
-        providerPaymentId: order.sandboxHelper.providerPaymentId,
-        providerSignature: order.sandboxHelper.providerSignature,
+        ...signedPayload,
       });
     assert.equal(dupVerify.status, 200);
     assert.equal(dupVerify.body.data.alreadyProcessed, true);
@@ -162,12 +170,12 @@ describe("Centralized Payment Module Suite", () => {
       serviceReferenceId: "mem_101",
     });
 
-    const webhookBody = JSON.stringify({
+    const { rawBody: webhookBody, signature: validSig } = signWebhookBody({
       event: "payment.captured",
       payload: {
         payment: {
           entity: {
-            id: `pay_wh_${crypto.randomBytes(4).toString("hex")}`,
+            id: `pay_mock_wh_${Date.now()}`,
             order_id: created.order.providerOrderId,
           },
         },
@@ -183,11 +191,6 @@ describe("Centralized Payment Module Suite", () => {
     assert.equal(badWh.status, 400);
 
     // Valid webhook signature succeeds & preserves SUCCESS even when callback throws
-    const validSig = crypto
-      .createHmac("sha256", process.env.RAZORPAY_WEBHOOK_SECRET)
-      .update(webhookBody)
-      .digest("hex");
-
     const okWh = await request(app)
       .post("/api/v1/payments/webhook")
       .set("Content-Type", "application/json")
@@ -301,9 +304,7 @@ describe("Centralized Payment Module Suite", () => {
     });
     await paymentService.verifyOnlinePayment({
       paymentId: payment._id,
-      providerOrderId: order.providerOrderId,
-      providerPaymentId: order.sandboxHelper.providerPaymentId,
-      providerSignature: order.sandboxHelper.providerSignature,
+      ...buildSignedPaymentPayload(order.providerOrderId),
     });
 
     // 1st partial refund: 40000 paise
@@ -399,5 +400,100 @@ describe("Centralized Payment Module Suite", () => {
       .set("Authorization", `Bearer ${adminToken}`);
     assert.equal(adminPayments.status, 200);
     assert.ok(adminPayments.body.data.payments.length >= 1);
+  });
+
+  it("Enforces strict Live Razorpay config validation and safely guards legacy historical sandbox records", async () => {
+    const prevKeyId = process.env.RAZORPAY_KEY_ID;
+    const prevKeySecret = process.env.RAZORPAY_KEY_SECRET;
+    const prevWebhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+
+    try {
+      // Production must reject rzp_test_* Key IDs and accept rzp_live_*
+      process.env.RAZORPAY_KEY_ID = "rzp_test_should_reject_in_prod";
+      assert.throws(
+        () => razorpayService.validateRazorpayConfig({ nodeEnv: "production" }),
+        /not permitted in production/i
+      );
+
+      process.env.RAZORPAY_KEY_ID = "rzp_live_valid_key_123";
+      const liveCfg = razorpayService.validateRazorpayConfig({ nodeEnv: "production" });
+      assert.equal(liveCfg.keyId, "rzp_live_valid_key_123");
+
+      // Local development boots cleanly even when webhook secret is omitted, while webhook verification + production fail closed
+      process.env.RAZORPAY_WEBHOOK_SECRET = "";
+      assert.doesNotThrow(() => razorpayService.validateRazorpayConfig({ nodeEnv: "development" }));
+      assert.throws(
+        () => razorpayService.validateRazorpayConfig({ nodeEnv: "production" }),
+        /RAZORPAY_WEBHOOK_SECRET/i
+      );
+      assert.throws(
+        () => razorpayService.verifyWebhookSignature({ rawBody: "{}", signature: "sig" }),
+        /RAZORPAY_WEBHOOK_SECRET/i
+      );
+      process.env.RAZORPAY_WEBHOOK_SECRET = prevWebhookSecret;
+
+      process.env.RAZORPAY_KEY_ID = "rzp_test_placeholder";
+      assert.throws(
+        () => razorpayService.validateRazorpayConfig({ nodeEnv: "development" }),
+        /RAZORPAY_KEY_ID/i
+      );
+    } finally {
+      process.env.RAZORPAY_KEY_ID = prevKeyId;
+      process.env.RAZORPAY_KEY_SECRET = prevKeySecret;
+      process.env.RAZORPAY_WEBHOOK_SECRET = prevWebhookSecret;
+    }
+
+    // Legacy sandbox historical records stay readable in DB, cannot trigger Live Razorpay refunds or resume
+    const legacySuccess = await Payment.create({
+      paymentReference: "PAY-LEGACY-HIST-01",
+      userId: advocate1Id,
+      amount: 50000,
+      serviceType: "DONATION",
+      paymentMethod: "ONLINE",
+      paymentProvider: "RAZORPAY",
+      paymentStatus: "SUCCESS",
+      providerOrderId: "order_sbx_legacy_001",
+      providerPaymentId: "pay_sbx_legacy_001",
+      receiptNumber: "REC-LEGACY-01",
+    });
+
+    await assert.rejects(
+      () =>
+        paymentService.initiateRefund({
+          paymentId: legacySuccess._id.toString(),
+          refundAmount: 50000,
+          reason: "Attempt refund on legacy record",
+          requestedBy: adminId,
+        }),
+      /Legacy sandbox transactions cannot be refunded/i
+    );
+
+    const legacyPending = await Payment.create({
+      paymentReference: "PAY-LEGACY-PEND-02",
+      userId: advocate1Id,
+      amount: 50000,
+      serviceType: "DONATION",
+      paymentMethod: "ONLINE",
+      paymentProvider: "RAZORPAY",
+      paymentStatus: "PENDING",
+      providerOrderId: "order_sbx_legacy_002",
+    });
+
+    await assert.rejects(
+      () =>
+        paymentService.resumePendingPayment({
+          paymentId: legacyPending._id.toString(),
+          actorUserId: advocate1Id,
+        }),
+      /Legacy sandbox payment orders cannot be resumed/i
+    );
+
+    // Cancelling legacy pending record succeeds cleanly without calling Live Razorpay
+    const cancelledLegacy = await paymentService.cancelPendingPayment({
+      paymentId: legacyPending._id.toString(),
+      actorUserId: advocate1Id,
+    });
+    assert.equal(cancelledLegacy.cancelled, true);
+    assert.equal(cancelledLegacy.payment.paymentStatus, "CANCELLED");
   });
 });
