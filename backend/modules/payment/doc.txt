@@ -1,0 +1,67 @@
+React              Your server                    Razorpay
+  | Pay Now ------->|                                 |
+  |                 |-- create order (amount) ------->|
+  |<-- order_id ----|<------------ order_id ----------|
+  |-- open Checkout, customer pays ------------------>|
+  |<-- payment_id, order_id, signature ---------------|
+  |-- send all 3 -->| verify signature                |
+  |                 |<----------- webhook ------------|
+  |                 | update DB once                  |
+
+
+
+
+
+
+
+
+
+
+React                  Your server               MongoDB              Razorpay
+ |                          |                       |                     |
+ |-- 1. Pay Now (months) -->|                       |                     |
+ |                          |-- 2. check user, ---->|                     |
+ |                          |      dues, pending    |                     |
+ |                          |-- 3. save Payment --->| PENDING             |
+ |                          |-- 4. create order ------------------------->| order: created
+ |                          |<------------------------------ order_id ----|
+ |                          |-- 5. save order_id -->|                     |
+ |<-- order_id, key_id -----|                       |                     |
+ |-- 6. open Checkout ---------------------------------------------------->|
+ |                          |      customer enters UPI PIN / card OTP     | order: attempted
+ |                          |                       |                     | payment: authorized
+ |                          |                       |                     | payment: captured
+ |                          |                       |                     | order: paid
+ |<-- 7. payment_id, order_id, signature ----------------------------------|
+ |-- 8. /verify ----------->|                       |                     |
+ |                          |-- 9. check signature  |                     |
+ |                          |-- 10. fetch payment ----------------------->|
+ |                          |<------------------------------ captured ----|
+ |                          |<------------------- 11. webhook ------------|
+ |                          |-- 12. markPaid ------>| SUCCESS             |
+ |                          |-- 13. allot months -->| slots get paymentId |
+ |<-- 14. receipt ----------|                       |                     |
+
+
+
+
+ Admin                 Your server               MongoDB              Razorpay
+ |                          |                       |                     |
+ |-- 1. refund 1 month ---->|                       |                     |
+ |                          |-- 2. check paid ----->|                     |
+ |                          |-- 3. save Refund ---->| PENDING             |
+ |                          |-- 4. lock month ----->| slot gets refundId  |
+ |                          |-- 5. refund API + idempotency key --------->|
+ |                          |<------------------- rfnd_id, status --------| pending
+ |                          |<------------------- 6. webhook -------------|
+ |                          |                       |                     |
+ |          refund.processed|-- 7a. reopen month -->| Refund PROCESSED    |
+ |             refund.failed|-- 7b. unlock month -->| Refund FAILED       |
+ |<-- 8. result ------------|                       |                     |
+
+
+
+
+
+
+Timeout at step 5? Retry with the SAME key. Keep Refund PENDING.
