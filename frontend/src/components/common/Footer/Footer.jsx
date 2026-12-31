@@ -2,10 +2,24 @@ import { Link } from "react-router-dom";
 import { PATHS } from "../../../constants/paths.js";
 import { useAuth } from "../../../hooks/useAuth.js";
 import styles from "./Footer.module.css";
+import {
+  Info,
+  Users,
+  Contact,
+  Images,
+  LogIn,
+  BookOpen,
+  Bell,
+  Phone,
+  CalendarDays,
+  ShieldCheck,
+   Compass, UserRound, 
+} from "lucide-react";
 
 const Footer = ({ settings }) => {
   const { isAuthenticated, openAuthModal } = useAuth();
-  const associationName = settings?.associationName || "District Bar Association";
+  const associationName =
+    settings?.associationName || "District Bar Association";
   const motto = settings?.motto || "Justice · Service · Dignity";
 
   return (
@@ -28,27 +42,44 @@ const Footer = ({ settings }) => {
                 &#9878;
               </span>
               <div>
-                <strong style={{ color: "#fff", fontFamily: "var(--font-serif)" }}>{associationName}</strong>
-                <small style={{ display: "block", color: "#bdc9d4", fontSize: 11 }}>{motto}</small>
+                <strong
+                  style={{ color: "#fff", fontFamily: "var(--font-serif)" }}
+                >
+                  {associationName}
+                </strong>
+                <small
+                  style={{ display: "block", color: "#bdc9d4", fontSize: 11 }}
+                >
+                  {motto}
+                </small>
               </div>
             </div>
-            <p style={{ maxWidth: 270, marginTop: 12 }}>
-              A professional community committed to supporting advocates and upholding the values of the legal profession.
+            <p style={{ maxWidth: "100%", marginTop: 12 }}>
+              A professional community committed to supporting advocates and
+              upholding the values of the legal profession.
             </p>
           </div>
 
           <div>
-            <h3>Explore</h3>
+            <h3><Compass /> Explore</h3>
             <div className={styles.footerLinks}>
-              <Link to={PATHS.ABOUT}>About association</Link>
-              <Link to={PATHS.COMMITTEE}>Governing committee</Link>
-              <Link to={PATHS.DIRECTORY}>User directory</Link>
-              <Link to={PATHS.GALLERY}>Photo gallery</Link>
+              <Link to={PATHS.ABOUT}>
+                <Info /> About association
+              </Link>
+              <Link to={PATHS.COMMITTEE}>
+                <Users /> Governing committee
+              </Link>
+              <Link to={PATHS.DIRECTORY}>
+                <Contact /> User directory
+              </Link>
+              <Link to={PATHS.GALLERY}>
+                <Images /> Photo gallery
+              </Link>
             </div>
           </div>
 
           <div>
-            <h3>User Portal</h3>
+          <h3><UserRound /> User Portal</h3>
             <div className={styles.footerLinks}>
               {!isAuthenticated && (
                 <a
@@ -58,26 +89,29 @@ const Footer = ({ settings }) => {
                     openAuthModal("login");
                   }}
                 >
-                  User sign in
+                   <LogIn /> User sign in
                 </a>
               )}
-              <Link to={PATHS.RESOURCES}>Legal resources</Link>
-              <Link to={PATHS.NOTICES}>Notices &amp; circulars</Link>
+              <Link to={PATHS.RESOURCES}><BookOpen /> Legal resources</Link>
+  <Link to={PATHS.NOTICES}><Bell /> Notices &amp; circulars</Link>
             </div>
           </div>
 
           <div>
-            <h3>Information</h3>
+           <h3><Info /> Information</h3>
             <div className={styles.footerLinks}>
-              <Link to={PATHS.CONTACT}>Contact us</Link>
-              <Link to={PATHS.EVENTS}>Events &amp; activities</Link>
-              <Link to={PATHS.ADMIN_LOGIN}>Admin portal</Link>
-            </div>
+  <Link to={PATHS.CONTACT}><Phone /> Contact us</Link>
+  <Link to={PATHS.EVENTS}><CalendarDays /> Events &amp; activities</Link>
+  <Link to={PATHS.ADMIN_LOGIN}><ShieldCheck /> Admin portal</Link>
+</div>
           </div>
         </div>
 
         <div className={styles.copyright}>
-          <span>&copy; {new Date().getFullYear()} {associationName}. All rights reserved.</span>
+          <span>
+            &copy; {new Date().getFullYear()} {associationName}. All rights
+            reserved.
+          </span>
           <span>Bar Association Management System</span>
         </div>
       </div>

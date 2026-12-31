@@ -49,7 +49,20 @@
   flex-direction: column;
   gap: 6px;
 }
+.footerLinks a {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
 
+.footerLinks a svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--gold);
+  stroke-width: 1.8;
+}
 @media (min-width: 640px) {
   .footerGrid {
     grid-template-columns: repeat(2, 1fr);
@@ -70,5 +83,109 @@
 
   .footerGrid {
     grid-template-columns: 1.3fr 1fr 1fr 1fr;
+  }
+}
+.footer h3 svg {
+  display: none;
+}
+@media (max-width: 640px) {
+  .footer {
+    padding: 30px 0 calc(84px + env(safe-area-inset-bottom));
+  }
+
+  .footerGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .footerGrid > div:first-child {
+    grid-column: 1 / -1;
+    margin-bottom: 10px;
+  }
+
+  .footerGrid > div:nth-child(2) {
+    grid-column: 1;
+  }
+
+  .footerGrid > div:nth-child(3) {
+    grid-column: 2;
+  }
+
+  .footerGrid > div:nth-child(4) {
+    grid-column: 3;
+  }
+
+ 
+
+  .footerLinks {
+    gap: 7px;
+  }
+
+  .footerLinks a {
+    min-height: unset;
+    font-size: 11px;
+    line-height: 16px;
+    gap: 5px;
+    align-items: flex-start;
+  }
+
+  .footerLinks a svg {
+    width: 14px;
+    height: 14px;
+    margin-top: 1px;
+  }
+
+  .footer p {
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .copyright {
+    font-size: 10px;
+    gap: 8px;
+  }
+   .footer h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  margin-bottom: 10px;
+}
+  
+     .footer h3 svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+    color: var(--gold);
+    flex-shrink: 0;
+  }
+
+  .footerLinks a svg {
+    display: none;
+  }
+}
+@media (min-width: 641px) and (max-width: 1023px) {
+  .footerGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .footerGrid > div:first-child {
+    grid-column: 1 / -1;
+    margin-bottom: 8px;
+  }
+
+  .footerGrid > div:nth-child(2) {
+    grid-column: 1;
+  }
+
+  .footerGrid > div:nth-child(3) {
+    grid-column: 2;
+  }
+
+  .footerGrid > div:nth-child(4) {
+    grid-column: 3;
   }
 }

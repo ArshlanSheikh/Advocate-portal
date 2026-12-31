@@ -8,6 +8,19 @@ import {
   getDashboardPathForRole,
 } from "../../../constants/roles.js";
 import styles from "./Header.module.css";
+import {
+  House,
+  Info,
+  Newspaper,
+  Bell,
+  Landmark,
+  BookOpen,
+  Images,
+  CalendarDays,
+  Phone,
+  ChevronRight,
+  ChevronDown,
+} from "lucide-react";
 
 const BAR_DROPDOWN_LINKS = [
   { to: PATHS.DIRECTORY, label: "Advocates" },
@@ -22,7 +35,8 @@ const Header = ({ settings }) => {
   const [mobileBarExpanded, setMobileBarExpanded] = useState(true);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
-  const { isAuthenticated, initializing, user, logout, openAuthModal } = useAuth();
+  const { isAuthenticated, initializing, user, logout, openAuthModal } =
+    useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -240,10 +254,7 @@ const Header = ({ settings }) => {
                   />
                 ) : isAuthenticated ? (
                   <div className={styles.authActions}>
-                    <Link
-                      to={dashboardPath}
-                      className={styles.dashboardNavBtn}
-                    >
+                    <Link to={dashboardPath} className={styles.dashboardNavBtn}>
                       Dashboard
                     </Link>
                     <button
@@ -374,7 +385,9 @@ const Header = ({ settings }) => {
                   className={styles.drawerNavLink}
                   onClick={() => setDrawerOpen(false)}
                 >
-                  Home <span>&rarr;</span>
+                  <span className={styles.drawerLinkContent}>
+                    <House /> Home
+                  </span>
                 </Link>
               </li>
               <li>
@@ -383,7 +396,9 @@ const Header = ({ settings }) => {
                   className={styles.drawerNavLink}
                   onClick={() => setDrawerOpen(false)}
                 >
-                  About <span>&rarr;</span>
+                  <span className={styles.drawerLinkContent}>
+                    <Info /> About
+                  </span>
                 </Link>
               </li>
               <li>
@@ -392,7 +407,9 @@ const Header = ({ settings }) => {
                   className={styles.drawerNavLink}
                   onClick={() => setDrawerOpen(false)}
                 >
-                  News <span>&rarr;</span>
+                  <span className={styles.drawerLinkContent}>
+                    <Newspaper /> News
+                  </span>
                 </Link>
               </li>
               <li>
@@ -401,7 +418,9 @@ const Header = ({ settings }) => {
                   className={styles.drawerNavLink}
                   onClick={() => setDrawerOpen(false)}
                 >
-                  Notices <span>&rarr;</span>
+                  <span className={styles.drawerLinkContent}>
+                    <Bell /> Notices
+                  </span>
                 </Link>
               </li>
               <li>
@@ -410,8 +429,15 @@ const Header = ({ settings }) => {
                   className={styles.drawerAccordionBtn}
                   onClick={() => setMobileBarExpanded((v) => !v)}
                 >
-                  <span>Bar Association</span>
-                  <span>{mobileBarExpanded ? "−" : "+"}</span>
+                  <span className={styles.drawerLinkContent}>
+                    <Landmark /> Bar Association
+                  </span>
+                  <ChevronDown
+                    size={18}
+                    className={`${styles.chevron} ${
+                      mobileBarExpanded ? styles.chevronOpen : ""
+                    }`}
+                  />
                 </button>
                 {mobileBarExpanded && (
                   <ul
@@ -420,7 +446,11 @@ const Header = ({ settings }) => {
                   >
                     {BAR_DROPDOWN_LINKS.map((item) => (
                       <li key={item.to}>
-                        <Link to={item.to}>{item.label}</Link>
+                        <Link to={item.to}>
+                          {" "}
+                          <ChevronRight />
+                          {item.label}
+                        </Link>
                       </li>
                     ))}
                   </ul>
@@ -432,7 +462,9 @@ const Header = ({ settings }) => {
                   className={styles.drawerNavLink}
                   onClick={() => setDrawerOpen(false)}
                 >
-                  Official Resources <span>&rarr;</span>
+                  <span className={styles.drawerLinkContent}>
+                    <BookOpen /> Official Resources
+                  </span>
                 </Link>
               </li>
               <li>
@@ -441,7 +473,9 @@ const Header = ({ settings }) => {
                   className={styles.drawerNavLink}
                   onClick={() => setDrawerOpen(false)}
                 >
-                  Photo Gallery <span>&rarr;</span>
+                  <span className={styles.drawerLinkContent}>
+                    <Images /> Photo Gallery
+                  </span>
                 </Link>
               </li>
               <li>
@@ -450,7 +484,9 @@ const Header = ({ settings }) => {
                   className={styles.drawerNavLink}
                   onClick={() => setDrawerOpen(false)}
                 >
-                  Events &amp; Activities <span>&rarr;</span>
+                  <span className={styles.drawerLinkContent}>
+                    <CalendarDays /> Events &amp; Activities
+                  </span>
                 </Link>
               </li>
               <li>
@@ -459,7 +495,9 @@ const Header = ({ settings }) => {
                   className={styles.drawerNavLink}
                   onClick={() => setDrawerOpen(false)}
                 >
-                  Contact <span>&rarr;</span>
+                  <span className={styles.drawerLinkContent}>
+                    <Phone /> Contact
+                  </span>
                 </Link>
               </li>
             </ul>

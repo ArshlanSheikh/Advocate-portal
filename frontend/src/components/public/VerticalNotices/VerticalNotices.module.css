@@ -140,6 +140,10 @@
 .readBtn:hover {
   text-decoration: underline;
 }
+.PauseButton{
+ border-color: var(--gold);
+  color: var(--gold);
+}
 
 @media (min-width: 768px) {
   .wrapper {

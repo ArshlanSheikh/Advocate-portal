@@ -205,7 +205,7 @@
 .userAction {
   position: relative;
   background: none;
-  /* border: 1px solid transparent; */
+  border: 1px solid transparent;
   /* border-radius: 50%; */
   padding: 8px 10px;
   font-weight: 600;
@@ -533,4 +533,36 @@
   .brandCentered small {
     display: block;
   }
+}
+.drawerLinkContent {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.drawerLinkContent svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+  color: var(--navy-deep);
+  flex-shrink: 0;
+}
+
+.drawerNavLink {
+  justify-content: flex-start;
+}
+
+.drawerAccordionBtn {
+  justify-content: space-between;
+}
+
+.drawerSubList a {
+  gap: 8px;
+}
+
+.drawerSubList a svg {
+  width: 15px;
+  height: 15px;
+  color: #64748b;
+  flex-shrink: 0;
 }
