@@ -13,7 +13,7 @@ import {
   Phone,
   CalendarDays,
   ShieldCheck,
-   Compass, UserRound, 
+  Compass, UserRound,
 } from "lucide-react";
 
 const Footer = ({ settings }) => {
@@ -79,7 +79,7 @@ const Footer = ({ settings }) => {
           </div>
 
           <div>
-          <h3><UserRound /> User Portal</h3>
+            <h3><UserRound /> User Portal</h3>
             <div className={styles.footerLinks}>
               {!isAuthenticated && (
                 <a
@@ -89,21 +89,21 @@ const Footer = ({ settings }) => {
                     openAuthModal("login");
                   }}
                 >
-                   <LogIn /> User sign in
+                  <LogIn /> User sign in
                 </a>
               )}
               <Link to={PATHS.RESOURCES}><BookOpen /> Legal resources</Link>
-  <Link to={PATHS.NOTICES}><Bell /> Notices &amp; circulars</Link>
+              <Link to={PATHS.NOTICES}><Bell /> Notices &amp; circulars</Link>
             </div>
           </div>
 
           <div>
-           <h3><Info /> Information</h3>
+            <h3><Info /> Information</h3>
             <div className={styles.footerLinks}>
-  <Link to={PATHS.CONTACT}><Phone /> Contact us</Link>
-  <Link to={PATHS.EVENTS}><CalendarDays /> Events &amp; activities</Link>
-  <Link to={PATHS.ADMIN_LOGIN}><ShieldCheck /> Admin portal</Link>
-</div>
+              <Link to={PATHS.CONTACT}><Phone /> Contact us</Link>
+              <Link to={PATHS.EVENTS}><CalendarDays /> Events &amp; activities</Link>
+              <Link to={PATHS.ADMIN_LOGIN}><ShieldCheck /> Admin portal</Link>
+            </div>
           </div>
         </div>
 
