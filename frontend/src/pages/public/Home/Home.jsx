@@ -120,8 +120,13 @@ const Home = () => {
               </h2>
             </div>
 
-            <div className={styles.noticeHeaderActions}>
-              <Link to={PATHS.NOTICES} className="btn btn-outline btn-sm">
+            <div
+              className={`${styles.noticeHeaderActions} ${styles.noticeBtn}`}
+            >
+              <Link
+                to={PATHS.NOTICES}
+                className={`btn btn-outline btn-sm ${styles.viewAllNotices}`}
+              >
                 View All Notices &rarr;
               </Link>
 
@@ -143,7 +148,9 @@ const Home = () => {
 
           <div className={styles.statsRibbon}>
             <div>
-              <strong>{Number(stats.registeredUsers || 1850).toLocaleString("en-IN")}+</strong>
+              <strong>
+                {Number(stats.registeredUsers || 1850).toLocaleString("en-IN")}+
+              </strong>
               <span>Verified Registered Users</span>
             </div>
             <div>
@@ -228,7 +235,10 @@ const Home = () => {
             <div>
               <span className="kicker">Public Court &amp; Bar Roll</span>
               <h2>User Directory</h2>
-              <p>Search verified Advocates, Clerks, Typists, and Stamp Vendors by name, role, or practice area.</p>
+              <p>
+                Search verified Advocates, Clerks, Typists, and Stamp Vendors by
+                name, role, or practice area.
+              </p>
             </div>
             <Link to={PATHS.DIRECTORY} className="btn btn-outline btn-sm">
               View All Users &rarr;
@@ -281,15 +291,19 @@ const Home = () => {
                 : dt.toLocaleDateString("en-IN", { month: "short" });
               return (
                 <article key={ev._id || ev.title} className={styles.eventCard}>
-                  <div className={styles.dateBox}>
-                    <strong>{day}</strong>
-                    <span>{mon}</span>
+                  <div className={styles.eventTop}>
+                    <div className={styles.dateBox}>
+                      <strong>{day}</strong>
+                      <span>{mon}</span>
+                    </div>
+
+                    <div className={styles.eventContent}>
+                      <h3>{ev.title}</h3>
+                      <div className={styles.eventVenue}>{ev.venue}</div>
+                    </div>
                   </div>
-                  <div>
-                    <h3>{ev.title}</h3>
-                    <div className={styles.eventVenue}>{ev.venue}</div>
-                    <p>{ev.description}</p>
-                  </div>
+
+                  <p>{ev.description}</p>
                 </article>
               );
             })}

@@ -60,14 +60,14 @@ const VerticalNotices = ({
             <span>Live Notice Feed </span>
             <button
               type="button"
-              className="btn btn-sm btn-outline"
+              className={`btn btn-sm btn-outline ${styles.PauseButton}`}
               onClick={() => setPaused((p) => !p)}
             >
               {paused ? "Resume Feed" : "Pause Feed"}
             </button>
           </div>
         )}
-
+ {/* className={`btn btn-sm btn-outline ${styles.mobilePauseButton}`} */}
         <div className={styles.viewport}>
           <div
             className={`${styles.track} ${shifting ? styles.trackShifting : ""}`}

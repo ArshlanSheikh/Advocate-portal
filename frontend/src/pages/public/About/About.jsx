@@ -8,8 +8,12 @@ import { resolveMediaUrl } from "../../../utils/formatters.js";
 import styles from "../PublicPages.module.css";
 
 const About = () => {
-  const { data, loading } = useFetch((signal) => publicService.getAbout(signal), []);
-  const associationName = data?.associationName || FALLBACK_HOMEPAGE.settings.associationName;
+  const { data, loading } = useFetch(
+    (signal) => publicService.getAbout(signal),
+    [],
+  );
+  const associationName =
+    data?.associationName || FALLBACK_HOMEPAGE.settings.associationName;
   const president = data?.president || FALLBACK_HOMEPAGE.committee.president;
   const objectives =
     Array.isArray(data?.objectives) && data.objectives.length > 0
@@ -39,10 +43,19 @@ const About = () => {
           {loading ? (
             <Loader label="Loading association details..." />
           ) : (
-            <div className={styles.gridTwo} style={{ gap: 24, alignItems: "start" }}>
+            <div
+              className={styles.gridTwo}
+              style={{ gap: 24, alignItems: "start" }}
+            >
               <article className="card">
                 <span className="kicker">History &amp; Founding Charter</span>
-                <h2 style={{ fontFamily: "var(--font-serif)", color: "var(--navy)", marginTop: 6 }}>
+                <h2
+                  style={{
+                    fontFamily: "var(--font-serif)",
+                    color: "var(--navy)",
+                    marginTop: 6,
+                  }}
+                >
                   Built by the Bar, For Justice
                 </h2>
                 <p>
@@ -50,7 +63,13 @@ const About = () => {
                     `Founded in ${data?.establishedYear || 1986} alongside the expansion of the District & Sessions Court Complex, ${associationName} serves legal practitioners before the District Judiciary, Tribunals, and Circuit Benches.`}
                 </p>
                 {data?.mission && <p>{data.mission}</p>}
-                <h3 style={{ fontFamily: "var(--font-serif)", color: "var(--navy)", marginTop: 20 }}>
+                <h3
+                  style={{
+                    fontFamily: "var(--font-serif)",
+                    color: "var(--navy)",
+                    marginTop: 20,
+                  }}
+                >
                   Core Objectives
                 </h3>
                 <ul className={styles.benefitList}>
@@ -64,18 +83,48 @@ const About = () => {
                 {president && (
                   <article className="card">
                     <span className="kicker">President&apos;s Message</span>
-                    <div style={{ display: "flex", gap: 14, alignItems: "center", marginTop: 10 }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: 14,
+                        alignItems: "center",
+                        marginTop: 10,
+                      }}
+                    >
                       <img
-                        src={resolveMediaUrl(president.portraitUrl, "/images/president-portrait.jpg")}
+                        src={resolveMediaUrl(
+                          president.portraitUrl,
+                          "/images/president-portrait.jpg",
+                        )}
                         alt={president.fullName}
-                        style={{ width: 76, height: 76, borderRadius: 10, objectFit: "cover" }}
+                        style={{
+                          width: 76,
+                          height: 76,
+                          borderRadius: 10,
+                          objectFit: "cover",
+                        }}
                       />
                       <div>
-                        <strong style={{ fontFamily: "var(--font-serif)", color: "var(--navy)", fontSize: 18 }}>
+                        <strong
+                          style={{
+                            fontFamily: "var(--font-serif)",
+                            color: "var(--navy)",
+                            fontSize: 18,
+                          }}
+                        >
                           {president.fullName}
                         </strong>
-                        <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>
-                          {president.designation} {president.tenureLabel ? `(${president.tenureLabel})` : ""}
+                        <div
+                          style={{
+                            fontSize: 12,
+                            color: "var(--muted)",
+                            fontWeight: 700,
+                          }}
+                        >
+                          {president.designation}{" "}
+                          {president.tenureLabel
+                            ? `(${president.tenureLabel})`
+                            : ""}
                         </div>
                       </div>
                     </div>
@@ -85,24 +134,37 @@ const About = () => {
                         paddingLeft: 14,
                         borderLeft: "3px solid var(--gold)",
                         color: "var(--ink)",
+                        fontSize: 12,
+                        lineHeight: 1.6,
                       }}
                     >
-                      &ldquo;{data?.presidentMessage ||
-                        "Our digital portal brings complete transparency to Bar circulars, user rolls, fee receipts, and welfare disbursements—strengthening trust across every designation in our Bar."}&rdquo;
+                      &ldquo;
+                      {data?.presidentMessage ||
+                        "Our digital portal brings complete transparency to Bar circulars, user rolls, fee receipts, and welfare disbursements—strengthening trust across every designation in our Bar."}
+                      &rdquo;
                     </blockquote>
                   </article>
                 )}
 
-                <article className="card" style={{ background: "var(--cream)" }}>
+                <article
+                  className="card"
+                  style={{ background: "var(--cream)" }}
+                >
                   <span className="kicker">Mission &amp; Vision</span>
-                  <h3 style={{ fontFamily: "var(--font-serif)", color: "var(--navy)", margin: "6px 0 8px" }}>
+                  <h3
+                    style={{
+                      fontFamily: "var(--font-serif)",
+                      color: "var(--navy)",
+                      margin: "6px 0 8px",
+                    }}
+                  >
                     Vision Statement
                   </h3>
                   <p style={{ margin: "0 0 12px" }}>
                     {data?.vision ||
                       "To cultivate an independent, technologically fluent, and ethically anchored Bar capable of serving justice efficiently in a digital judicial ecosystem."}
                   </p>
-                  <Link to={PATHS.COMMITTEE} className="btn btn-primary btn-sm">
+                  <Link to={PATHS.COMMITTEE} className={`btn btn-primary btn-sm ${styles.committeeBtn}`}>
                     Meet Governing Committee &rarr;
                   </Link>
                 </article>

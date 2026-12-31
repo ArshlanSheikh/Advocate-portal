@@ -19,7 +19,7 @@
 
 @media (max-width: 640px) {
   .heroBanner {
-    padding: 28px 0;
+    padding: 10px 0;
   }
 }
 
@@ -137,3 +137,36 @@
     height: 140px;
   }
 }
+@media (max-width: 640px) {
+  .heroBanner h1{
+  font-size:18px ;
+  /* background-color: red; */
+}
+.heroBanner p{
+  font-size: 12px;
+}
+.heroBanner  span{
+  font-size: 10px;
+}
+.gridTwo h2, h3{
+ font-size:17px ;
+ margin-bottom: 2px;
+}
+.gridTwo span{
+  font-size: 10px;
+}
+.gridTwo p, li{
+  font-size: 12px;
+  margin-top: 0px;
+}
+.gridTwo ul{
+  margin-top: 0;
+}
+  .committeeBtn {
+    font-size: 10px;
+    /* height:0px; */
+    padding: 0 3px;
+  }
+ 
+}
+
