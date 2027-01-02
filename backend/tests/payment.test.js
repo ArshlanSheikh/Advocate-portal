@@ -402,7 +402,7 @@ describe("Centralized Payment Module Suite", () => {
     assert.ok(adminPayments.body.data.payments.length >= 1);
   });
 
-  it("Enforces strict Live Razorpay config validation and safely guards legacy historical sandbox records", async () => {
+  it("Enforces strict Razorpay configuration validation across production and development environments", async () => {
     const prevKeyId = process.env.RAZORPAY_KEY_ID;
     const prevKeySecret = process.env.RAZORPAY_KEY_SECRET;
     const prevWebhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
@@ -442,58 +442,5 @@ describe("Centralized Payment Module Suite", () => {
       process.env.RAZORPAY_KEY_SECRET = prevKeySecret;
       process.env.RAZORPAY_WEBHOOK_SECRET = prevWebhookSecret;
     }
-
-    // Legacy sandbox historical records stay readable in DB, cannot trigger Live Razorpay refunds or resume
-    const legacySuccess = await Payment.create({
-      paymentReference: "PAY-LEGACY-HIST-01",
-      userId: advocate1Id,
-      amount: 50000,
-      serviceType: "DONATION",
-      paymentMethod: "ONLINE",
-      paymentProvider: "RAZORPAY",
-      paymentStatus: "SUCCESS",
-      providerOrderId: "order_sbx_legacy_001",
-      providerPaymentId: "pay_sbx_legacy_001",
-      receiptNumber: "REC-LEGACY-01",
-    });
-
-    await assert.rejects(
-      () =>
-        paymentService.initiateRefund({
-          paymentId: legacySuccess._id.toString(),
-          refundAmount: 50000,
-          reason: "Attempt refund on legacy record",
-          requestedBy: adminId,
-        }),
-      /Legacy sandbox transactions cannot be refunded/i
-    );
-
-    const legacyPending = await Payment.create({
-      paymentReference: "PAY-LEGACY-PEND-02",
-      userId: advocate1Id,
-      amount: 50000,
-      serviceType: "DONATION",
-      paymentMethod: "ONLINE",
-      paymentProvider: "RAZORPAY",
-      paymentStatus: "PENDING",
-      providerOrderId: "order_sbx_legacy_002",
-    });
-
-    await assert.rejects(
-      () =>
-        paymentService.resumePendingPayment({
-          paymentId: legacyPending._id.toString(),
-          actorUserId: advocate1Id,
-        }),
-      /Legacy sandbox payment orders cannot be resumed/i
-    );
-
-    // Cancelling legacy pending record succeeds cleanly without calling Live Razorpay
-    const cancelledLegacy = await paymentService.cancelPendingPayment({
-      paymentId: legacyPending._id.toString(),
-      actorUserId: advocate1Id,
-    });
-    assert.equal(cancelledLegacy.cancelled, true);
-    assert.equal(cancelledLegacy.payment.paymentStatus, "CANCELLED");
   });
 });

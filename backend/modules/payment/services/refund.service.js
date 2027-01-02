@@ -7,7 +7,6 @@ import {
   buildPagination,
   buildPaymentError,
   generateUniqueFieldCode,
-  isLegacySandboxIdentifier,
 } from "../utils/payment.helper.js";
 import { AuditLog } from "../../users/admin/admin.model.js";
 
@@ -67,16 +66,6 @@ export const initiateRefund = async ({
   let resolvedMethod = refundMethod ? String(refundMethod).trim().toUpperCase() : null;
 
   if (isOnlineGatewayPayment) {
-    if (
-      isLegacySandboxIdentifier(payment.providerPaymentId) ||
-      isLegacySandboxIdentifier(payment.providerOrderId)
-    ) {
-      throw buildPaymentError(
-        409,
-        "Legacy sandbox transactions cannot be refunded through the Live Razorpay API.",
-        "LEGACY_SANDBOX_PAYMENT"
-      );
-    }
     resolvedMethod = resolvedMethod || "RAZORPAY";
     if (resolvedMethod !== "RAZORPAY") {
       throw buildPaymentError(400, "Online Razorpay payments must be refunded via RAZORPAY", ["refundMethod"]);

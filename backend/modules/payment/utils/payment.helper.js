@@ -52,11 +52,6 @@ export const normalizeServiceRefId = (value) => {
   return String(value).trim() || null;
 };
 
-const LEGACY_SANDBOX_ID_PATTERN = /^(order|pay|rfnd)_sbx_/i;
-
-export const isLegacySandboxIdentifier = (id) =>
-  Boolean(id && LEGACY_SANDBOX_ID_PATTERN.test(String(id).trim()));
-
 export const canTransitionStatus = (fromStatus, toStatus) => {
   if (fromStatus === toStatus) return false;
   const allowed = ALLOWED_TRANSITIONS[fromStatus] || [];
